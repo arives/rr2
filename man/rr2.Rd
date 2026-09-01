@@ -9,3 +9,25 @@
 The rr2 package provides methods to calculate R2 for models with correlated errors, 
 including Phylogenetic GLS, Phylogenetic Logistic Regression, LMMs, GLMM, and PGLMM.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/arives/rr2}
+  \item Report bugs at \url{https://github.com/arives/rr2/issues}
+}
+
+}
+\author{
+\strong{Maintainer}: Anthony Ives \email{arives@wisc.edu}
+
+Authors:
+\itemize{
+  \item Anthony Ives \email{arives@wisc.edu}
+}
+
+Other contributors:
+\itemize{
+  \item Daijiang Li \email{daijianglee@gmail.com} [contributor]
+}
+
+}

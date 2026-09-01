@@ -34,7 +34,7 @@ maximum of one following Nagelkerke (1991). Although you can use R2_lik with
 models fit with REML, you really shouldn't, because this makes it impossible 
 to compare values when reduced models differ in independent variables (fixed effects).
 
-\code{R2_lik()} is also computed for LMMs and GLMMs in the {MuMIn} package.
+\code{R2_lik()} is also computed for LMMs and GLMMs in the \pkg{MuMIn} package.
 }
 \examples{
 library(ape)

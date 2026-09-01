@@ -20,9 +20,9 @@ Imports:
     Matrix,
     nlme,
     phyr (>= 1.0.3)
-RoxygenNote: 7.2.3
 Suggests: 
     testthat,
     mvtnorm
 URL: https://github.com/arives/rr2
 BugReports: https://github.com/arives/rr2/issues
+Config/roxygen2/version: 8.0.0
