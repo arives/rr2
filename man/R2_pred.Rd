@@ -29,7 +29,7 @@ where y are the observed data, and y.fitted.f and y.fitted.r are the fitted (pre
 
 For pglmm and pglmm_compare with gaussian models, the default method for computing predicted values is "nearest_node" to correspond to predicted values in lmer, although the method "tip_rm" can be specified to correspond to the analyses in Ives (2018).
 
-Note that the version of \code{binaryPGLMM()} in the package ape is replaced by a version contained within {rr2} that outputs all of the required information for the calculation of R2_resid.
+Note that the version of \code{binaryPGLMM()} in the package ape is replaced by a version contained within \pkg{rr2} that outputs all of the required information for the calculation of R2_resid.
 
 \strong{PGLS (phylolm and gls):}
 

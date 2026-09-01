@@ -66,7 +66,7 @@ when the estimate indicates no phylogenetic signal, you should refit the model w
 
 The R2_resid for PGLMMs is computed in the same way as the GLMM (glmer), with options sigma_d = c('s2w', 'NS', 'rNS'). The estimated variance of the random effect associated with the phylogeny, \eqn{\sigma^2_b}{σ2b}, is multiplied by the diagonal elements of the phylogenetic covariance matrix. For binary models, this covariance matrix should be standardized so that all diagonal elements are the same (a contemporaneous or ultrametric phylogenetic tree) (Ives and Garland 2014). In case this is not done, however, the code takes the geometric average of the diagonal elements.
 
-Note that the version of \code{binaryPGLMM()} in the package ape is replaced by a version contained within {rr2} that outputs all of the required information for the calculation of \code{R2_resid()}
+Note that the version of \code{binaryPGLMM()} in the package ape is replaced by a version contained within \pkg{rr2} that outputs all of the required information for the calculation of \code{R2_resid()}
 
 \strong{LM (lm) and GLM (glm):} 
 
