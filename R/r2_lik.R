@@ -272,19 +272,20 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
         stop("R2_lik is not defined for pglmm(bayes == TRUE).")
       }
         
-      if (is.object(mod$REML) && mod$REML == TRUE) {
+      if (isTRUE(mod$REML)) {
         warning("mod was fit with REML, so you should refit it with REML = F")
+      }
+      # binomial and poisson models fitted by PQL (the default before phyr
+      # 1.4.0) have the log-likelihood of the working gaussian model
+      if (mod$family != "gaussian" && !identical(mod$method, "Laplace")) {
+        warning("mod was not fit with method = \"Laplace\" (phyr >= 1.4.0): its log-likelihood ",
+                "is that of the PQL working model, not of the model.")
       }
 
       if (!is.object(mod.r)) {
-        y <- mod$Y
-        if(mod$family == "binomial" & any(y < 0 | y > 1)){
-          mod.r <- glm(cbind(y, mod$size-y) ~ 1, family = "binomial")
-        }else{
-          mod.r <- glm(y ~ 1, family = mod$famil)
-        }
+        mod.r <- pglmm_null_model(mod)
       }
-      if (!is.element(class(mod.r)[1], c("communityPGLMM", "pglmm", "pglmm_compare", "glm", "lm"))) {
+      if (!any(class(mod.r) %in% c("communityPGLMM", "pglmm", "pglmm_compare", "glm", "lm"))) {
         stop("mod.r must be class communityPGLMM, pglmm, pglmm_compare, glm, or lm.")
       }
       return(R2_lik.pglmm(mod, mod.r))
@@ -383,6 +384,14 @@ R2_lik.pglmm <- function(mod = NULL, mod.r = NULL) {
   } else {
     ll.r <- mod.r$logLik
   }
-  R2_lik <- 1 - exp(-2/n * (mod$logLik - ll.r))
+  ll <- as.numeric(mod$logLik)
+  ll.r <- as.numeric(ll.r)
+  if (mod$family == "gaussian") {
+    R2_lik <- 1 - exp(-2/n * (ll - ll.r))
+  } else {
+    # as for glmerMod (with method = "Laplace", the log-likelihood of pglmm is
+    # that of glmer and glmmTMB)
+    R2_lik <- (1 - exp(-2/n * (ll - ll.r)))/(1 - exp(2/n * ll.r))
+  }
   return(R2_lik)
 }

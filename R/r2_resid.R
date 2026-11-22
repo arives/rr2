@@ -319,26 +319,16 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     }
     
     if (class(mod)[1] == "pglmm_compare") {
-      if(mod$family == "gaussian"){
-        if (!is.object(mod.r)) {
-          y <- mod$Y
-          mod.r <- lm(y ~ 1)
-        }
-        return(R2_resid.pglmm_compare.gaussian(mod, mod.r))
-      }else{
-        if (!is.object(mod.r)) {
-          y <- mod$Y
-          if(any(y < 0 | y > 1)){
-            mod.r <- glm(cbind(y, mod$size-y) ~ 1, family = "binomial")
-          }else{
-            mod.r <- glm(y ~ 1, family = "binomial")
-          }
-        }
-        return(R2_resid.pglmm_compare.glm(mod, mod.r, sigma2_d = sigma2_d))
+      if (!is.object(mod.r)) {
+        mod.r <- pglmm_null_model(mod)
       }
-      
-      if (!is.element(class(mod.r)[1], c("lm", "pglmm_compare", "glm"))) {
+      if (!any(class(mod.r) %in% c("lm", "pglmm_compare", "glm"))) {
         stop("mod.r must be class lm, pglmm_compare or glm.")
+      }
+      if (mod$family == "gaussian") {
+        return(R2_resid.pglmm_compare.gaussian(mod, mod.r))
+      } else {
+        return(R2_resid.pglmm_compare.glm(mod, mod.r, sigma2_d = sigma2_d))
       }
     }
 
@@ -678,81 +668,42 @@ R2_resid.pglmm_compare.gaussian <- function(mod = NULL, mod.r = NULL) {
   }
   
   R2_resid <- 1 - (scal * sigma2)/(scal.r * sigma2.r)
-  return(R2_resid)
+  return(as.numeric(R2_resid))
 }
 
 R2_resid.pglmm_compare.glm <- function(mod = NULL, mod.r = NULL, sigma2_d = sigma2_d) {
   
-  y <- mod$Y
-  n <- length(y)
-  phyV <- mod$vcv.phy[[1]]
-  s2 <- mod$s2n
-  scal <- prod(diag(s2 * phyV))^(1/n)
-  mu <- mod$mu
-  Yhat <- pglmm_predicted_values(mod)
-  
-  if (mod$family == "poisson") 
-    sig2e <- var((y - mu)/mu)
-  
-  if (mod$family == "binomial") {
-    if (any(mod$size != 1)) {
-      y <- y/mod$size
-    }
-    if (sigma2_d == "s2w") 
-      sig2e <- var((y - mu)/(mu * (1 - mu)))
-    if (sigma2_d == "NS") 
-      sig2e <- pi^2/3
-    if (sigma2_d == "rNS") 
-      sig2e <- 0.8768809 * pi^2/3
-  }
+  # the response on the scale of mu (proportions for binomial data with
+  # more than one trial)
+  y <- pglmm_response(mod)
+  # variance of the random effects (phylogenetic, and 1|obs if any)
+  scal <- pglmm_compare_ranef_var(mod)
+  mu <- as.vector(mod$mu)
+  Yhat <- as.matrix(pglmm_predicted_values(mod))[, 1]
+  link <- if (mod$family == "binomial") "logit" else "log"
+  sig2e <- pglmm_sig2e(y, mu, mod$family, link, sigma2_d)
   SSE.resid <- as.numeric(sig2e/(var(Yhat) + scal + sig2e))
   
   # reduced model
   if (class(mod.r)[1] == "pglmm_compare") {
-    phyV.r <- mod.r$vcv.phy[[1]]
-    s2.r <- mod.r$s2n
-    scal.r <- prod(diag(s2.r * phyV.r))^(1/n)
-    mu.r <- mod.r$mu
-    Yhat.r <- pglmm_predicted_values(mod.r)
-    
-    if (mod.r$family == "poisson") 
-      sig2e.r <- var((y - mu.r)/mu.r)
-    
-    if (mod.r$family == "binomial") {
-      if (sigma2_d == "s2w") 
-        sig2e.r <- var((y - mu.r)/(mu.r * (1 - mu.r)))
-      if (sigma2_d == "NS") 
-        sig2e.r <- pi^2/3
-      if (sigma2_d == "rNS") 
-        sig2e.r <- 0.8768809 * pi^2/3
-    }
-    
+    scal.r <- pglmm_compare_ranef_var(mod.r)
+    mu.r <- as.vector(mod.r$mu)
+    Yhat.r <- as.matrix(pglmm_predicted_values(mod.r))[, 1]
+    sig2e.r <- pglmm_sig2e(y, mu.r, mod.r$family, link, sigma2_d)
     SSE.resid.r <- as.numeric(sig2e.r/(var(Yhat.r) + scal.r + sig2e.r))
   }
   
-  if (class(mod.r)[1] == "glm") {
+  if (inherits(mod.r, "glm")) {
     mu.r <- mod.r$fitted.values
     Yhat.r <- family(mod.r)$linkfun(mu.r)
-    if (family(mod.r)[1] == "binomial") 
-      if (family(mod.r)[2] == "logit") {
-        if (sigma2_d == "s2w") 
-          sig2e.r <- var((y - mu.r)/(mu.r * (1 - mu.r)))
-        if (sigma2_d == "NS") 
-          sig2e.r <- pi^2/3
-        if (sigma2_d == "rNS") 
-          sig2e.r <- 0.8768809 * pi^2/3
-      } else {
-        stop("mod.r is a binomial glm that should have a logit link function.")
-      }
-    if (family(mod.r)[1] == "poisson") 
-      sig2e.r <- var((y - mu.r)/mu.r)
-    
+    fam.r <- if (family(mod.r)$family == "binomial") "binomial" else "other"
+    sig2e.r <- pglmm_sig2e(y, mu.r, fam.r, family(mod.r)$link, sigma2_d)
     SSE.resid.r <- sig2e.r/(var(Yhat.r) + sig2e.r)
   }
   
   R2_resid <- 1 - SSE.resid/SSE.resid.r
   
-  return(R2_resid[1])
+  return(as.numeric(R2_resid[1]))
 }
 
 R2_resid.binaryPGLMM <- function(mod = NULL, mod.r = NULL, sigma2_d = sigma2_d) {

@@ -309,16 +309,7 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
 
     if (any(class(mod) %in% c("pglmm", "communityPGLMM", "pglmm_compare"))) {
       if (!is.object(mod.r)) {
-        y <- mod$Y
-        if (mod$family == "gaussian") {
-          mod.r <- lm(y ~ 1)
-        }else{
-          if(any(y < 0 | y > 1)){
-            mod.r <- glm(cbind(y, mod$size-y) ~ 1, family = "binomial")
-          }else{
-            mod.r <- glm(y ~ 1, family = "binomial")
-          }
-        }
+        mod.r <- pglmm_null_model(mod)
       }
       
       if (!any(class(mod.r) %in% c("pglmm", "communityPGLMM", "pglmm_compare", "lm", "glm"))) {
@@ -558,16 +549,18 @@ R2_pred.binaryPGLMM <- function(mod = NULL, mod.r = NULL) {
 # }
 
 R2_pred.pglmm.glm <- function(mod = NULL, mod.r = NULL) {
-  # full model
-  SSE.pred <- var(mod$Y - mod$mu)
+  # full model (the response on the scale of mu: proportions for binomial
+  # data with more than one trial)
+  y <- pglmm_response(mod)
+  SSE.pred <- var(y - as.vector(mod$mu))
 
   # reduced model
   if (any(is.element(class(mod.r), c("pglmm", "pglmm_compare","communityPGLMM")))){
-    SSE.pred.r <- var(mod.r$Y - mod.r$mu)
+    SSE.pred.r <- var(pglmm_response(mod.r) - as.vector(mod.r$mu))
   }
   if (inherits(mod.r, "glm")) {
     Yhat.r <- stats::fitted(mod.r)
-    SSE.pred.r <- var(mod$Y - Yhat.r)
+    SSE.pred.r <- var(y - Yhat.r)
   }
   
   return(as.numeric(1 - SSE.pred/SSE.pred.r))

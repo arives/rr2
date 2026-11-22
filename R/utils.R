@@ -274,3 +274,81 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
     
     results
 }
+
+# Helpers for models fitted by phyr::pglmm() and phyr::pglmm_compare() ----
+
+# The response of a pglmm fit on the scale of mu: the proportion of successes
+# for binomial data with more than one trial (phyr stores the number of
+# successes in Y and the number of trials in size)
+pglmm_response <- function(mod) {
+  y <- as.vector(mod$Y)
+  if (mod$family == "binomial" && !is.null(mod$size) && any(mod$size != 1)) y <- y / mod$size
+  y
+}
+
+# The reduced (intercept-only) model of the family of a pglmm fit, used when
+# mod.r is not given
+pglmm_null_model <- function(mod) {
+  y <- as.vector(mod$Y)
+  fam <- mod$family
+  if (fam == "gaussian") return(stats::lm(y ~ 1))
+  if (fam == "binomial") {
+    size <- if (is.null(mod$size)) 1 else mod$size
+    if (any(size != 1) || any(y < 0 | y > 1)) {
+      return(stats::glm(cbind(y, size - y) ~ 1, family = "binomial"))
+    }
+    return(stats::glm(y ~ 1, family = "binomial"))
+  }
+  if (fam == "poisson") return(stats::glm(y ~ 1, family = "poisson"))
+  if (fam == "nbinomial") return(MASS::glm.nb(y ~ 1))
+  if (fam %in% c("Gamma", "gamma")) return(stats::glm(y ~ 1, family = stats::Gamma(link = "log")))
+  stop("There is no default reduced model for pglmm models of family ", fam, "; give mod.r.")
+}
+
+# The distribution-specific variance sigma2_d of R2_resid() for a family and
+# link (from the response y and the fitted means mu): the variance of the
+# working residuals ("s2w"), or for binomial models with the logit link, the
+# options "NS" and "rNS". Families with the log link (poisson, negative
+# binomial, Gamma) have the working residuals (y - mu) / mu.
+pglmm_sig2e <- function(y, mu, family, link, sigma2_d) {
+  if (family == "binomial") {
+    if (link != "logit") stop("Binomial models should have a logit link function.")
+    return(switch(sigma2_d,
+      s2w = stats::var((y - mu) / (mu * (1 - mu))),
+      NS = pi^2 / 3,
+      rNS = 0.8768809 * pi^2 / 3
+    ))
+  }
+  if (link == "log") return(stats::var((y - mu) / mu))
+  stop("There is no R2_resid method for this family and link.")
+}
+
+# The variance of the random effects of a pglmm_compare fit of a non-gaussian
+# family, on the scale of the linear predictor: the phylogenetic variance
+# times the geometric mean of the diagonal of the covariance matrix of the
+# species (as for binaryPGLMM), plus the variance of the observation-level
+# term 1|obs, if any (as for glmer, where the variances of all the random
+# terms are added). phyr >= 1.4.0 no longer keeps the covariance matrix
+# (vcv.phy): its diagonal is then the root-to-tip distances, standardized as
+# by phyr (mean equal to the scale factor of the phylogenetic term).
+pglmm_compare_ranef_var <- function(mod) {
+  s2 <- mod$s2n
+  is.obs <- if (is.null(names(s2))) rep(FALSE, length(s2)) else names(s2) == "1|obs"
+  s2.phy <- s2[!is.obs][1]
+  s2.obs <- sum(s2[is.obs])
+  phyV <- mod$vcv.phy[[1]]
+  if (!is.null(phyV)) {
+    d <- diag(as.matrix(phyV))
+  } else {
+    phy <- mod$phy
+    d <- ape::node.depth.edgelength(phy)[seq_along(phy$tip.label)]
+    sf <- mod$scale_factors
+    sf <- if (!is.null(sf) && !is.null(names(sf)) && any(!names(sf) %in% "1|obs")) {
+      sf[!names(sf) %in% "1|obs"][1]
+    } else {
+      1
+    }
+    d <- d / mean(d) * sf
+  }
+  as.numeric(exp(mean(log(s2.phy * d))) + s2.obs)
+}

@@ -308,8 +308,9 @@ R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "
         message("Models of class binaryPGLMM do not have a R2_lik method.")
     }
     
-    # pglmm does not have a R2_resid method
-    if (any(class(mod) %in% c("communityPGLMM", "pglmm")) & (resid == TRUE | lik == TRUE)) {
+    # pglmm does not have a R2_resid method (pglmm_compare does: since phyr
+    # 1.4.0, pglmm_compare models also have class communityPGLMM)
+    if (class(mod)[1] %in% c("communityPGLMM", "pglmm") & (resid == TRUE | lik == TRUE)) {
       message("Models of class pglmm do not have a R2_resid method.")
       resid <- FALSE
       if (mod$bayes == TRUE) {
