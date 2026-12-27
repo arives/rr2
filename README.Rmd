@@ -91,6 +91,8 @@ the partial residual R² for temperature is close to zero.
   binomial trial counts and link. Use the same observations in both fits.
 - For beta, beta-binomial, zero-inflated and known sampling variance models,
   supply a reduced model for likelihood R² or when the offset varies.
+- For fits with `samp_var`, use `phyr::pglmm_heterogeneity(mod)` to
+  summarize heterogeneity. Residual R² is unavailable for these models.
 - Gaussian predictions default to `gaussian.pred = "tip_rm"`, predicting
   each residual from the others. For fitted values conditional on random
   effects use `gaussian.pred = "nearest_node"`. Non-Gaussian models use
@@ -117,24 +119,6 @@ For constant zero inflation, both methods include structural zeros in the
 mean of the response. This applies to Poisson, negative binomial and
 binomial models. When zero inflation varies with covariates, `R2()` skips
 residual R². Use `R2_pred()` to evaluate the combined predictions.
-
-### Explained heterogeneity in meta-regression
-
-Call `R2_het(full, reduced)` separately for Gaussian phyr fits with known
-sampling variances. Keep the random effects and sampling variances the same
-in both fits to assess the contribution of moderators.
-
-```{r meta}
-dat$vi <- rep(c(0.1, 0.2), length.out = nrow(dat))
-meta <- phyr::pglmm(y ~ temp + (1 | sp) + (1 | site), dat, samp_var = vi)
-base <- phyr::pglmm(y ~ 1 + (1 | sp) + (1 | site), dat, samp_var = vi)
-R2_het(meta, base)
-```
-
-In this example, adding temperature reduced estimated heterogeneity by
-about 9%. Known sampling error is excluded from both totals. The estimate
-can be negative when heterogeneity increases, and the ratio is undefined
-if the reduced model has zero estimated heterogeneity.
 
 # Other regression models
 

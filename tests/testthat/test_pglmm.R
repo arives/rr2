@@ -181,3 +181,19 @@ test_that("sparse Bayesian summaries support slopes, fitted means and offsets", 
   expect_equal(q(R2(m)), q(R2(m, r)))
   expect_equal(q(R2(m, m)), c(R2_resid = 0, R2_pred = 0))
 })
+
+test_that("known sampling variances allow likelihood and prediction comparisons", {
+  skip_if_not("samp_var" %in% names(formals(phyr::pglmm)))
+  set.seed(55)
+  d <- data.frame(study = factor(rep(1:20, each = 5)), x = rnorm(100), vi = runif(100, 0.04, 0.25))
+  d$y <- 0.7 * d$x + rnorm(20)[d$study] + rnorm(100, sd = sqrt(0.4 + d$vi))
+  for (res in c(TRUE, FALSE)) {
+    m <- phyr::pglmm(y ~ x + (1 | study), data = d, samp_var = vi, add.obs.re = res, REML = FALSE)
+    r <- phyr::pglmm(y ~ 1 + (1 | study), data = d, samp_var = vi, add.obs.re = res, REML = FALSE)
+    expect_error(R2_resid(m, r), "phyr::pglmm_heterogeneity")
+    expect_message(ans <- R2(m, r), "phyr::pglmm_heterogeneity")
+    expect_equal(names(ans), c("R2_lik", "R2_pred"))
+    r$samp_var[1] <- 2 * r$samp_var[1]
+    expect_error(R2_lik(m, r), "sampling variances")
+  }
+})

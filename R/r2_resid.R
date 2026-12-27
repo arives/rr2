@@ -76,7 +76,8 @@
 #'
 #' With a constant baseline the reduced residual fraction is one. These
 #' families require an explicit reduced fit when the offset varies.
-#' For Gaussian models with known sampling variances use \code{\link{R2_het}}.
+#' Residual R2 is unavailable for models with known sampling variances.
+#' Use \code{phyr::pglmm_heterogeneity(mod)} to summarize heterogeneity.
 #'
 #' @examples 
 #' library(ape)

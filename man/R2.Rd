@@ -63,8 +63,8 @@ For beta, beta-binomial, zero-inflated and known sampling variance models,
 supply a reduced model for likelihood comparisons or when the offset varies.
 Otherwise a constant baseline suffices for prediction R2 and, when available,
 residual R2. Zero inflation must be constant in both fits for residual R2.
-For known sampling variances use \code{\link{R2_het}} separately to measure
-the reduction in estimated heterogeneity.
+For models fitted with \code{samp_var}, use \code{phyr::pglmm_heterogeneity(mod)}
+to summarize heterogeneity in each fit. Residual R2 is unavailable for these models.
 
 For Bayesian phyr fits, residual and prediction R2 use the fitted
 posterior summaries. They do not give posterior intervals for R2.

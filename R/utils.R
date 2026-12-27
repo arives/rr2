@@ -371,7 +371,7 @@ pglmm_extended_resid <- function(mod) {
 pglmm_resid_problem <- function(mod, mod.r) {
   if (pglmm_has_null(mod)) return(NULL)
   if (!is.null(mod$samp_var)) {
-    return("For models with known sampling variances, use R2_het(mod, mod.r) to compare heterogeneity.")
+    return("R2_resid is unavailable with known sampling variances. Use phyr::pglmm_heterogeneity(mod) to summarize heterogeneity.")
   }
   if (!pglmm_extended_resid(mod)) {
     return("There is no R2_resid method for this pglmm model.")
