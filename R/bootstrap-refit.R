@@ -23,6 +23,8 @@ paired_refits <- function(mod, mod.r, phy) {
 
 response_generator <- function(m, phy) {
   if (is_pglmm(m)) return(pglmm_generator(m))
+  if (inherits(m, "gls")) return(gls_generator(m))
+  if (inherits(m, c("phylolm", "phyloglm", "binaryPGLMM"))) return(phylo_generator(m, phy))
   if (inherits(m, "lm")) {
     m$na.action <- NULL
     w <- if (inherits(m, "glm")) m$prior.weights else m$weights
@@ -55,6 +57,8 @@ response_generator <- function(m, phy) {
 
 response_refitter <- function(m, phy) {
   if (is_pglmm(m)) return(pglmm_refitter(m))
+  if (inherits(m, "gls")) return(gls_refitter(m))
+  if (inherits(m, c("phylolm", "phyloglm", "binaryPGLMM"))) return(phylo_refitter(m, phy))
   if (inherits(m, "lm")) {
     # Preserve the exact columns of the fitted design, including contrast
     # coding, splines and transformed predictors, without re-reading data.

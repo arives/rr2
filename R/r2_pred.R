@@ -350,16 +350,20 @@ conditional_errors <- function(V, r) {
   as.vector(P %*% r) / diag(P)
 }
 
+phylolm_covariance <- function(m, phy) {
+  tr <- phylolm_transform(m, phy)
+  # ape::vcv omits the shared root edge. Apply the OU tip multipliers
+  # before adding independent measurement error.
+  V <- (ape::vcv(tr$tree) + tr$tree$root.edge) * tr$variance
+  if (any(tr$diagWeight != 1)) V <- V * tcrossprod(tr$diagWeight)
+  diag(V) <- diag(V) + tr$error
+  V
+}
+
 R2_pred.phylolm <- function(mod, mod.r, phy) {
   error.var <- function(m) {
     if (inherits(m, "lm")) return(response_error_var(m))
-    tr <- phylolm_transform(m, phy)
-    # ape::vcv omits the shared root edge. Apply the OU tip multipliers
-    # before adding independent measurement error.
-    V <- ape::vcv(tr$tree) + tr$tree$root.edge
-    w <- tr$diagWeight
-    if (any(w != 1)) V <- V * tcrossprod(w)
-    diag(V) <- diag(V) + tr$error / tr$variance
+    V <- phylolm_covariance(m, phy)
     r <- m$y - fitted(m)
     if (!is.null(names(r))) V <- V[names(r), names(r)]
     var(conditional_errors(V, r))

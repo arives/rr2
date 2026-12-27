@@ -77,7 +77,7 @@ transf_phy <- function(phylolmMod, phy) {
 # Keep the tip multipliers as well as the branch lengths. phylolm reports
 # OU diffusion variance, whereas the transformed tree has unit stationary
 # variance. Measurement error is already on the response variance scale.
-phylolm_transform <- function(m, phy) {
+fitted_tree <- function(m, phy) {
   if (!inherits(phy, "phylo")) stop("Supply the fitted phylogeny as phy.")
   tips <- names(m$y)
   if (is.null(tips)) tips <- rownames(m$X)
@@ -89,6 +89,11 @@ phylolm_transform <- function(m, phy) {
   }
   if (length(phy$tip.label) != length(m$y)) stop("phy must match the fitted observations.")
 
+  phy
+}
+
+phylolm_transform <- function(m, phy) {
+  phy <- fitted_tree(m, phy)
   params <- NULL
   ou <- m$model %in% c("OUrandomRoot", "OUfixedRoot")
   if (!m$model %in% c("BM", "trend")) {
