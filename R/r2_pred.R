@@ -214,6 +214,7 @@
 #' # R2_pred(z.f.bayes)
 
 R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NULL) {
+    check_comparison(mod, mod.r)
     if (class(mod)[1] == "merModLmerTest") 
         class(mod) <- "lmerMod"
     
@@ -284,7 +285,7 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
     
     if (class(mod)[1] == "gls") {
       if (!is.object(mod.r)) {
-        y <- as.numeric(fitted(mod)+resid(mod))
+        y <- mod$fitted + mod$residuals
         mod.r <- lm(y ~ 1)
       }
       if (!is.element(class(mod.r)[1], c("gls", "lm"))) {

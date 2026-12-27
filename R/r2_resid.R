@@ -252,6 +252,7 @@
 #' Nakagawa S., Johnson P. C. D., Schielzeth H. 2017. The coefficient of determination R2 and intra-class correlation coefficient from generalized linear mixed-effects models revisited and expanded. Journal of the Royal Society Interface, 14.
 #' 
 R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS", "delta"), phy = NULL) {
+    check_comparison(mod, mod.r)
     if (class(mod)[1] == "merModLmerTest") 
         class(mod) <- "lmerMod"
     
@@ -333,7 +334,7 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS", 
     
     if (class(mod)[1] == "gls") {
       if (!is.object(mod.r)) {
-        y <- as.numeric(fitted(mod)+resid(mod))
+        y <- mod$fitted + mod$residuals
         mod.r <- lm(y ~ 1)
       }
       if (!is.element(class(mod.r)[1], c("gls", "lm"))) {

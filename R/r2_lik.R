@@ -168,6 +168,7 @@
 
 
 R2_lik <- function(mod = NULL, mod.r = NULL) {
+    check_comparison(mod, mod.r)
     if (class(mod)[1] == "merModLmerTest") 
         class(mod) <- "lmerMod"
     
@@ -256,7 +257,7 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
     
     if (class(mod)[1] == "gls") {
       if (!is.object(mod.r)) {
-        y <- as.numeric(fitted(mod) + resid(mod))
+        y <- mod$fitted + mod$residuals
         mod.r <- lm(y ~ 1)
       }
       if (!is.element(class(mod.r)[1], c("gls", "lm"))) {

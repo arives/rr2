@@ -23,6 +23,7 @@ inv.logit <- function(x) {
 #' @return R2 value between 0 and 1.
 #' @export
 partialR2 <- function(mod, mod.r) {
+    check_comparison(mod, mod.r)
     anova.full <- anova(mod)
     anova.reduced <- anova(mod.r)
     
@@ -44,6 +45,7 @@ partialR2 <- function(mod, mod.r) {
 #' @export
 partialR2adj <- function(mod, df.f = stats::df.residual(mod),
                          mod.r, df.r = stats::df.residual(mod.r)) {
+    check_comparison(mod, mod.r)
     anova.full <- anova(mod)
     anova.reduced <- anova(mod.r)
     

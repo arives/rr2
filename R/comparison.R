@@ -1,0 +1,54 @@
+# Extract the observed response and its replication weights. GLS variance
+# functions describe the covariance model, so they may differ between fits.
+comparison_data <- function(m) {
+  w <- NULL
+  if (inherits(m, "gls")) {
+    y <- m$fitted + m$residuals
+    rows <- names(y)
+  } else if (inherits(m, c("phylolm", "phyloglm", "binaryPGLMM"))) {
+    y <- m$y
+    rows <- rownames(m$X)
+    if (is.null(rows)) rows <- names(y)
+  } else {
+    mf <- model.frame(m)
+    rows <- rownames(mf)
+    y <- model.response(mf)
+    w <- stats::model.weights(mf)
+    if (is.matrix(y) && ncol(y) == 2 && inherits(m, c("glm", "glmerMod"))) {
+      size <- rowSums(y)
+      w <- if (is.null(w)) size else size * w
+      y <- y[, 1] / size
+    }
+    if (is.factor(y)) y <- y != levels(y)[1]
+  }
+  if (is.null(w)) w <- rep(1, length(y))
+  keep <- w > 0
+  list(y = as.numeric(y)[keep], rows = rows[keep], w = as.numeric(w)[keep])
+}
+
+check_comparison <- function(mod, mod.r) {
+  if (is.null(mod.r) || is_pglmm(mod)) return(invisible(NULL))
+  supported <- c("lm", "merMod", "gls", "phylolm", "phyloglm", "binaryPGLMM")
+  if (!inherits(mod, supported) || !inherits(mod.r, supported)) {
+    stop("Invalid model class for mod or mod.r.")
+  }
+  if (inherits(mod, c("phyloglm", "binaryPGLMM")) && inherits(mod.r, "glm") &&
+      (family(mod.r)$family != "binomial" || family(mod.r)$link != "logit")) {
+    stop("mod.r must use the binomial family with a logit link.")
+  }
+  a <- comparison_data(mod)
+  b <- comparison_data(mod.r)
+  if (length(a$y) != length(b$y)) stop("mod and mod.r must use the same observations.")
+  idx <- seq_along(a$y)
+  if (!is.null(a$rows) && !is.null(b$rows)) {
+    idx <- match(a$rows, b$rows)
+    if (anyNA(idx) || anyDuplicated(idx)) stop("mod and mod.r must use the same observations.")
+  }
+  if (!isTRUE(all.equal(a$y, b$y[idx], tolerance = 1e-12))) {
+    stop("mod and mod.r must have the same response.")
+  }
+  if (!isTRUE(all.equal(a$w, b$w[idx], tolerance = 1e-12))) {
+    stop("mod and mod.r must have the same weights or numbers of trials.")
+  }
+  invisible(NULL)
+}
