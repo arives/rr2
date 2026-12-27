@@ -232,8 +232,7 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     
     if (class(mod)[1] == "lm") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- lm(y ~ 1)
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("lm"))) {
             stop("mod.r must be class lm.")
@@ -243,14 +242,13 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     
     if (class(mod)[1] == "glm") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- glm(y ~ 1, family = family(mod)[[1]])
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("glm"))) {
             stop("mod.r must be class glm.")
         }
-        if (family(mod)[[1]] != family(mod.r)[[1]]) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions.")
+        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
+            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
         }
         if (!is.element(family(mod)[[1]], c("binomial", "poisson"))) {
             stop("Sorry, but R2_resid only works for family = binomial or poisson.")
@@ -261,13 +259,11 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     
     if (class(mod)[1] == "lmerMod") {
         if (!is.object(mod.r)) {
-            # exists()?
-            y <- model.frame(mod)[, 1]
-            mod.r <- lm(y ~ 1)
+            mod.r <- null_model(mod)
         }
         if (class(mod.r)[1] == "merModLmerTest") 
             class(mod.r) <- "lmerMod"
-        if (!is.element(class(mod)[1], c("lmerMod", "lm"))) {
+        if (!is.element(class(mod.r)[1], c("lmerMod", "lm"))) {
             stop("mod.r must be class lmerMod or lm.")
         }
         return(R2_resid.lmerMod(mod, mod.r))
@@ -275,14 +271,13 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     
     if (class(mod)[1] == "glmerMod") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- glm(y ~ 1, family = family(mod)[[1]])
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("glmerMod", "glm"))) {
             stop("mod.r must be class glmerMod or glm.")
         }
-        if (family(mod)[[1]] != family(mod.r)[[1]]) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions.")
+        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
+            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
         }
         if (!is.element(family(mod)[[1]], c("binomial", "poisson"))) {
             stop("Sorry, but R2_resid only works for family = binomial or poisson.")
@@ -341,203 +336,23 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
 }
 
 R2_resid.lm <- function(mod = NULL, mod.r = NULL) {
-    X <- model.matrix(mod)
-    n <- dim(X)[1]
-    p <- dim(X)[2]
-    
-    X.r <- model.matrix(mod.r)
-    p.r <- dim(X.r)[2]
-    
-    sigma2 <- (n - p)/n * stats::sigma(mod)^2
-    sigma2.r <- (n - p.r)/n * stats::sigma(mod.r)^2
-    R2_resid <- 1 - sigma2/sigma2.r
-    return(R2_resid)
+    1 - (stats::deviance(mod) / stats::nobs(mod)) / (stats::deviance(mod.r) / stats::nobs(mod.r))
 }
 
-R2_resid.glm <- function(mod = NULL, mod.r = NULL, sigma2_d = sigma2_d) {
-    mu <- mod$fitted.values
-    Yhat <- family(mod)$linkfun(mu)
-    y <- model.frame(mod)[,1]
-    if (family(mod)[1] == "binomial") {
-        if (is.matrix(model.frame(mod)[, 1])) {
-            size <- rowSums(model.frame(mod)[, 1])
-            y <- y[,1]/size
-        } else {
-            size <- 1
-        }
-        if (family(mod)[2] == "logit") {
-            if (sigma2_d == "s2w") 
-              sig2e <- var((y - mu)/(mu * (1 - mu)))
-            if (sigma2_d == "NS") 
-                sig2e <- pi^2/3
-            if (sigma2_d == "rNS") 
-                sig2e <- 0.8768809 * pi^2/3
-        } else {
-            if (sigma2_d == "s2w") 
-                sig2e <- var((y - mu)/dnorm(qnorm(mu)))
-            if (sigma2_d == "NS") 
-                sig2e <- 1
-            if (sigma2_d == "rNS") 
-                sig2e <- 1
-        }
-    }
-    if (family(mod)[1] == "poisson") 
-      sig2e <- var((y - mu)/mu)
-    
-    SSE.resid <- sig2e/(var(Yhat) + sig2e)
-    
-    mu.r <- mod.r$fitted.values
-    Yhat.r <- family(mod.r)$linkfun(mu.r)
-    if (family(mod.r)[1] == "binomial") 
-        if (family(mod.r)[2] == "logit") {
-            if (sigma2_d == "s2w") 
-                sig2e.r <- var(size * (y - mu.r)/(mu.r * (1 - mu.r)))
-            if (sigma2_d == "NS") 
-                sig2e.r <- pi^2/3
-            if (sigma2_d == "rNS") 
-                sig2e.r <- 0.8768809 * pi^2/3
-        } else {
-            if (sigma2_d == "s2w") 
-                sig2e.r <- var(size * (y - mu.r)/dnorm(qnorm(mu.r)))
-            if (sigma2_d == "NS") 
-                sig2e.r <- 1
-            if (sigma2_d == "rNS") 
-                sig2e.r <- 1
-        }
-    if (family(mod.r)[1] == "poisson") 
-      sig2e.r <- var((y - mu.r)/mu.r)
-    
-    SSE.resid.r <- sig2e.r/(var(Yhat.r) + sig2e.r)
-    
-    R2_resid <- 1 - SSE.resid/SSE.resid.r
-    return(R2_resid[1])
+R2_resid.glm <- function(mod, mod.r, sigma2_d) {
+  1 - glm_resid_fraction(mod, sigma2_d) / glm_resid_fraction(mod.r, sigma2_d)
 }
 
 R2_resid.lmerMod <- function(mod = NULL, mod.r = NULL) {
-    X <- model.matrix(mod)
-    n <- dim(X)[1]
-    X.r <- model.matrix(mod.r)
-    p.r <- dim(X.r)[2]
-    
-    vcov <- as.data.frame(lme4::VarCorr(mod))$vcov
-    sigma2 <- vcov[length(vcov)]
-    
-    if (inherits(mod.r, "lmerMod")) {
-        vcov.r <- as.data.frame(lme4::VarCorr(mod.r))$vcov
-        sigma2.r <- vcov.r[length(vcov.r)]
+    sigma2.r <- if (inherits(mod.r, "lm")) {
+      stats::deviance(mod.r) / stats::nobs(mod.r)
+    } else {
+      stats::sigma(mod.r)^2
     }
-    
-    if (inherits(mod.r, "lm")) {
-        sigma2.r <- (n - p.r)/n * stats::sigma(mod.r)^2
-    }
-    
-    R2_resid <- 1 - sigma2/sigma2.r
-    return(R2_resid)
+    1 - stats::sigma(mod)^2 / sigma2.r
 }
 
-R2_resid.glmerMod <- function(mod = NULL, mod.r = NULL, sigma2_d = sigma2_d) {
-    
-    X <- model.matrix(mod)
-    y <- model.frame(mod)[, 1]
-    n <- dim(X)[1]
-    X.r <- model.matrix(mod.r)
-
-    # full model
-    mu <- fitted(mod)
-    Yhat <- X %*% lme4::fixef(mod)
-    if (family(mod)[1] == "binomial") {
-        if (is.matrix(model.frame(mod)[, 1])) {
-            size <- rowSums(model.frame(mod)[, 1])
-            y <- y[,1]/size
-        } else {
-            size <- 1
-        }
-        if (family(mod)[2] == "logit") {
-            if (sigma2_d == "s2w") 
-              sig2e <- var((y - mu)/(mu * (1 - mu)))
-            if (sigma2_d == "NS") 
-                sig2e <- pi^2/3
-            if (sigma2_d == "rNS") 
-                sig2e <- 0.8768809 * pi^2/3
-        } else {
-            if (sigma2_d == "s2w") 
-                sig2e <- var((y - mu)/dnorm(qnorm(mu)))
-            if (sigma2_d == "NS") 
-                sig2e <- 1
-            if (sigma2_d == "rNS") 
-                sig2e <- 1
-        }
-    }
-    if (family(mod)[1] == "poisson") 
-      sig2e <- var((y - mu)/mu)
-    
-    sig2a <- VarCorr(mod)[[1]][1]
-    nranef <- length(VarCorr(mod))
-    if (nranef > 1) 
-        for (i in 2:nranef) sig2a <- sig2a + VarCorr(mod)[[i]][1]
-    
-    SSE.resid <- sig2e/(var(Yhat) + sig2a + sig2e)
-    
-    # reduced model
-    if (class(mod.r)[1] == "glmerMod") {
-        X.r <- model.matrix(mod.r)
-        mu.r <- fitted(mod.r)
-        Yhat.r <- X.r %*% lme4::fixef(mod.r)
-        if (family(mod.r)[1] == "binomial") 
-            if (family(mod.r)[2] == "logit") {
-                if (sigma2_d == "s2w") 
-                   sig2e.r <- var((y - mu.r)/(mu.r * (1 - mu.r)))
-                if (sigma2_d == "NS") 
-                  sig2e.r <- pi^2/3
-                if (sigma2_d == "rNS") 
-                  sig2e.r <- 0.8768809 * pi^2/3
-            } else {
-                if (sigma2_d == "s2w") 
-                  sig2e.r <- var((y - mu.r)/dnorm(qnorm(mu.r)))
-                if (sigma2_d == "NS") 
-                  sig2e.r <- 1
-                if (sigma2_d == "rNS") 
-                  sig2e.r <- 1
-            }
-        if (family(mod.r)[1] == "poisson") 
-           sig2e.r <- var((y - mu.r)/mu.r)
-        
-        sig2a.r <- VarCorr(mod.r)[[1]][1]
-        nranef.r <- length(VarCorr(mod.r))
-        if (nranef.r > 1) 
-            for (i in 2:nranef.r) sig2a.r <- sig2a.r + VarCorr(mod.r)[[i]][1]
-        
-        SSE.resid.r <- sig2e.r/(var(Yhat.r) + sig2a.r + sig2e.r)
-    }
-    
-    if (class(mod.r)[1] == "glm") {
-      mu.r <- mod.r$fitted.values
-        Yhat.r <- family(mod.r)$linkfun(mu.r)
-        if (family(mod.r)[1] == "binomial") 
-            if (family(mod.r)[2] == "logit") {
-                if (sigma2_d == "s2w") 
-                  sig2e.r <- var((y - mu.r)/(mu.r * (1 - mu.r)))
-                if (sigma2_d == "NS") 
-                  sig2e.r <- pi^2/3
-                if (sigma2_d == "rNS") 
-                  sig2e.r <- 0.8768809 * pi^2/3
-            } else {
-                if (sigma2_d == "s2w") 
-                  sig2e.r <- var((y - mu.r)/dnorm(qnorm(mu.r)))
-                if (sigma2_d == "NS") 
-                  sig2e.r <- 1
-                if (sigma2_d == "rNS") 
-                  sig2e.r <- 1
-            }
-        if (family(mod.r)[1] == "poisson") 
-          sig2e.r <- var((y - mu.r)/mu.r)
-        
-        SSE.resid.r <- sig2e.r/(var(Yhat.r) + sig2e.r)
-    }
-    
-    R2_resid <- 1 - SSE.resid/SSE.resid.r
-    return(R2_resid[1])
-}
+R2_resid.glmerMod <- R2_resid.glm
 
 R2_resid.phylolm <- function(mod = NULL, mod.r = NULL, phy = NULL) {
     
@@ -635,7 +450,7 @@ R2_resid.pglmm <- function(mod, mod.r, sigma2_d) {
   if (mod$family == "gaussian") {
     return(1 - pglmm_resid_var(mod) / pglmm_resid_var(mod.r))
   }
-  1 - pglmm_resid_fraction(mod, sigma2_d) / pglmm_resid_fraction(mod.r, sigma2_d)
+  R2_resid.glm(mod, mod.r, sigma2_d)
 }
 
 # As for lmer, use the residual variance. For pglmm_compare the phylogenetic
@@ -652,11 +467,27 @@ pglmm_resid_var <- function(mod) {
 
 # As for glmer, the variance of the fixed part is var(X beta). Including
 # the fitted random effects here would count their variation twice.
-pglmm_resid_fraction <- function(mod, sigma2_d) {
-  if (inherits(mod, "glm")) {
-    y <- model.response(model.frame(mod))
-    if (is.matrix(y)) y <- y[, 1] / rowSums(y)
-    if (is.factor(y)) y <- as.numeric(y) - 1
+glm_resid_fraction <- function(mod, sigma2_d) {
+  if (inherits(mod, "binaryPGLMM")) {
+    y <- as.vector(mod$y)
+    mu <- as.vector(mod$mu)
+    eta <- as.vector(mod$X %*% mod$B)
+    fam <- "binomial"
+    link <- "logit"
+    s2 <- as.numeric(mod$s2) * exp(mean(log(diag(mod$VCV))))
+  } else if (inherits(mod, "glmerMod")) {
+    y <- glm_response(mod)
+    mu <- lme4::getME(mod, "mu")
+    eta <- as.vector(model.matrix(mod) %*% lme4::fixef(mod))
+    o <- stats::model.offset(model.frame(mod))
+    if (!is.null(o)) eta <- eta + o
+    fam <- family(mod)$family
+    link <- family(mod)$link
+    # mean(diag(Z G Z')) includes slopes and their covariances.
+    LtZt <- lme4::getME(mod, "Lambdat") %*% lme4::getME(mod, "Zt")
+    s2 <- sum(LtZt^2) / length(y)
+  } else if (inherits(mod, "glm")) {
+    y <- glm_response(mod)
     mu <- as.vector(mod$fitted.values)
     eta <- as.vector(mod$linear.predictors)
     fam <- family(mod)$family
@@ -671,60 +502,8 @@ pglmm_resid_fraction <- function(mod, sigma2_d) {
     link <- pglmm_link(mod)
     s2 <- if (inherits(mod, "pglmm_compare")) pglmm_compare_ranef_var(mod) else pglmm_ranef_var(mod)
   }
-  sig2e <- pglmm_sig2e(y, mu, fam, link, sigma2_d)
+  sig2e <- glm_sig2e(y, mu, fam, link, sigma2_d)
   sig2e / (var(eta) + s2 + sig2e)
 }
 
-R2_resid.binaryPGLMM <- function(mod = NULL, mod.r = NULL, sigma2_d = sigma2_d) {
-    
-    y <- mod$y
-    n <- length(y)
-    #Yhat <- mod$X %*% mod$B
-    phyV <- mod$VCV
-    s2 <- mod$s2
-    scal <- prod(diag(s2 * phyV))^(1/n)
-    mu <- mod$mu
-    Yhat <- log(mu/(1 - mu))
-    if (sigma2_d == "s2w") 
-        sig2e <- var((y - mu)/(mu * (1 - mu)))
-    if (sigma2_d == "NS") 
-        sig2e <- pi^2/3
-    if (sigma2_d == "rNS") 
-        sig2e <- 0.8768809 * pi^2/3
-    
-    SSE.resid <- sig2e/(var(Yhat) + scal + sig2e)
-    
-    # reduced model
-    if (class(mod.r)[1] == "binaryPGLMM") {
-         phyV.r <- mod.r$VCV
-        s2.r <- mod.r$s2
-        scal.r <- prod(diag(s2.r * phyV.r))^(1/n)
-        mu.r <- mod.r$mu
-        Yhat.r <- log(mu.r/(1 - mu.r))
-        if (sigma2_d == "s2w") 
-          sig2e.r <- var((y - mu.r)/(mu.r * (1 - mu.r)))
-        if (sigma2_d == "NS") 
-            sig2e.r <- pi^2/3
-        if (sigma2_d == "rNS") 
-            sig2e.r <- 0.8768809 * pi^2/3
-        
-        SSE.resid.r <- sig2e.r/(var(Yhat.r) + scal.r + sig2e.r)
-    }
-    
-    if (class(mod.r)[1] == "glm") {
-        mu.r <- mod.r$fitted.values
-        Yhat.r <- log(mu.r/(1 - mu.r))
-        if (sigma2_d == "s2w") 
-            sig2e.r <- var((y - mu.r)/(mu.r * (1 - mu.r)))
-        if (sigma2_d == "NS") 
-            sig2e.r <- pi^2/3
-        if (sigma2_d == "rNS") 
-            sig2e.r <- 0.8768809 * pi^2/3
-        
-        SSE.resid.r <- sig2e.r/(var(Yhat.r) + sig2e.r)
-    }
-    
-    R2_resid <- 1 - SSE.resid/SSE.resid.r
-    
-    return(R2_resid[1])
-}
+R2_resid.binaryPGLMM <- R2_resid.glm

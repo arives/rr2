@@ -66,3 +66,11 @@ test_that("partial R2 should return values between 0 and 1", {
 #     expect_identical(z.f1$s2, z.f$s2)
 #     expect_identical(z.f1$B, z.f$B)
 # })
+
+test_that("adjusted partial R2 uses the residual degrees of freedom", {
+  full <- lm(mpg ~ disp + wt, data = mtcars)
+  reduced <- lm(mpg ~ disp, data = mtcars)
+  r <- partialR2adj(full, mod.r = reduced)
+  expect_equal(r$R2, partialR2(full, reduced))
+  expect_equal(r$R2.adj, 1 - sigma(full)^2 / sigma(reduced)^2)
+})

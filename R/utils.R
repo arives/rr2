@@ -42,8 +42,8 @@ partialR2 <- function(mod, mod.r) {
 #' @param df.r Degree of freedom of the reduced \code{mod.r}.
 #' @return A list of both R2 and adjusted R2 , the latter is not necessary to be between 0 and 1.
 #' @export
-partialR2adj <- function(mod, df.f = summary(mod)$df[1], 
-                         mod.r, df.r = summary(mod.r)$df[1]) {
+partialR2adj <- function(mod, df.f = stats::df.residual(mod),
+                         mod.r, df.r = stats::df.residual(mod.r)) {
     anova.full <- anova(mod)
     anova.reduced <- anova(mod.r)
     
@@ -275,6 +275,28 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
     results
 }
 
+# Intercept-only fits on the observations actually used by lm, glm and
+# lme4. Use the weights in the model frame: for cbind(successes, failures)
+# glm itself multiplies these weights by the numbers of trials.
+null_model <- function(mod) {
+  mf <- model.frame(mod)
+  y <- model.response(mf)
+  w <- stats::model.weights(mf)
+  o <- stats::model.offset(mf)
+  if (inherits(mod, c("glm", "glmerMod"))) {
+    return(stats::glm(y ~ 1, weights = w, offset = o, family = family(mod)))
+  }
+  stats::lm(y ~ 1, weights = w, offset = o)
+}
+
+# Response on the scale of fitted probabilities.
+glm_response <- function(mod) {
+  y <- model.response(model.frame(mod))
+  if (is.matrix(y) && ncol(y) == 2) y <- y[, 1] / rowSums(y)
+  if (is.factor(y)) y <- as.numeric(y) - 1
+  as.vector(y)
+}
+
 # Helpers for models fitted by phyr::pglmm() and phyr::pglmm_compare() ----
 
 is_pglmm <- function(mod) {
@@ -354,12 +376,9 @@ pglmm_reduced <- function(mod, mod.r) {
     fam <- family(mod.r)$family
     if (grepl("^Negative Binomial", fam)) fam <- "nbinomial"
     link <- family(mod.r)$link
-    mf <- model.frame(mod.r)
-    y <- model.response(mf)
-    if (is.matrix(y) && ncol(y) == 2) y <- y[, 1] / rowSums(y)
-    if (is.factor(y)) y <- as.numeric(y) - 1
+    y <- glm_response(mod.r)
     w <- if (inherits(mod.r, "glm")) mod.r$prior.weights else mod.r$weights
-    rows <- rownames(mf)
+    rows <- rownames(model.frame(mod.r))
   } else {
     stop("mod.r must be a pglmm, pglmm_compare, lm or glm model.")
   }
@@ -401,7 +420,7 @@ pglmm_lik_problem <- function(mod) {
 # working residuals ("s2w"), or for binomial models with the logit link, the
 # options "NS" and "rNS". Families with the log link (poisson, negative
 # binomial, Gamma) have the working residuals (y - mu) / mu.
-pglmm_sig2e <- function(y, mu, family, link, sigma2_d) {
+glm_sig2e <- function(y, mu, family, link, sigma2_d) {
   if (family == "binomial") {
     if (sigma2_d == "s2w") {
       g <- stats::make.link(link)
@@ -413,6 +432,10 @@ pglmm_sig2e <- function(y, mu, family, link, sigma2_d) {
     return(0.8768809 * pi^2 / 3)
   }
   if (link == "log") return(stats::var((y - mu) / mu))
+  if (family == "poisson") {
+    g <- stats::make.link(link)
+    return(stats::var((y - mu) / g$mu.eta(g$linkfun(mu))))
+  }
   stop("There is no R2_resid method for this family and link.")
 }
 

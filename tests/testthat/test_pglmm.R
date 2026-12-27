@@ -133,7 +133,7 @@ test_that("pglmm null models retain offsets, prior weights and binomial links", 
     expect_equal(R2(m), R2(m, r))
     expect_equal(pglmm_response(m), d$p)
     expect_equal(family(pglmm_null_model(m))$link, link)
-    expect_equal(pglmm_sig2e(d$p, fitted(r), "binomial", link, "s2w"),
+    expect_equal(glm_sig2e(d$p, fitted(r), "binomial", link, "s2w"),
                  var(resid(r, type = "working")))
   }
 })

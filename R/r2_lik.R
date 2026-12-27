@@ -176,8 +176,7 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
     
     if (class(mod)[1] == "lm") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- lm(y ~ 1)
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("lm"))) {
             stop("mod.r must be class lm.")
@@ -187,22 +186,20 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
     
     if (class(mod)[1] == "glm") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- glm(y ~ 1, family = family(mod)[[1]])
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("glm"))) {
             stop("mod.r must be class glm.")
         }
-        if (family(mod)[[1]] != family(mod.r)[[1]]) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions.")
+        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
+            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
         }
         return(R2_lik.glm(mod, mod.r)[1])
     }
     
     if (class(mod)[1] == "lmerMod") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- lm(y ~ 1)
+            mod.r <- null_model(mod)
         }
         if (class(mod.r)[1] == "merModLmerTest") 
             class(mod.r) <- "lmerMod"
@@ -222,14 +219,13 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
     
     if (class(mod)[1] == "glmerMod") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- glm(y ~ 1, family = family(mod)[[1]])
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("glmerMod", "glm"))) {
             stop("mod.r must be class glmerMod or glm.")
         }
-        if (family(mod)[[1]] != family(mod.r)[[1]]) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions.")
+        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
+            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
         }
         return(R2_lik.glmerMod(mod, mod.r)[1])
     }

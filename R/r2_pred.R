@@ -235,8 +235,7 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
     
     if (class(mod)[1] == "lm") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- lm(y ~ 1)
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("lm"))) {
             stop("mod.r must be class lm.")
@@ -246,26 +245,24 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
     
     if (class(mod)[1] == "glm") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- glm(y ~ 1, family = family(mod)[[1]])
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("glm"))) {
             stop("mod.r must be class glm.")
         }
-        if (family(mod)[[1]] != family(mod.r)[[1]]) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions.")
+        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
+            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
         }
         return(R2_pred.glm(mod, mod.r))
     }
     
     if (class(mod)[1] == "lmerMod") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- lm(y ~ 1)
+            mod.r <- null_model(mod)
         }
         if (class(mod.r)[1] == "merModLmerTest") 
             class(mod.r) <- "lmerMod"
-        if (!is.element(class(mod)[1], c("lmerMod", "lm"))) {
+        if (!is.element(class(mod.r)[1], c("lmerMod", "lm"))) {
             stop("mod.r must be class lmerMod or lm.")
         }
         return(R2_pred.lmerMod(mod, mod.r))
@@ -273,14 +270,13 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
     
     if (class(mod)[1] == "glmerMod") {
         if (!is.object(mod.r)) {
-            y <- model.frame(mod)[, 1]
-            mod.r <- glm(y ~ 1, family = family(mod)[[1]])
+            mod.r <- null_model(mod)
         }
         if (!is.element(class(mod.r)[1], c("glmerMod", "glm"))) {
             stop("mod.r must be class glmerMod or glm.")
         }
-        if (family(mod)[[1]] != family(mod.r)[[1]]) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions.")
+        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
+            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
         }
         return(R2_pred.glmerMod(mod, mod.r)[1])
     }
@@ -327,37 +323,21 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
     }
 }
 
-R2_pred.lm <- function(mod = NA, mod.r = NA) {
-    y <- model.frame(mod)[, 1]
-    SSE.pred <- var(y - stats::fitted(mod))
-    SSE.pred.r <- var(y - stats::fitted(mod.r))
-    R2_pred <- 1 - SSE.pred/SSE.pred.r
-    return(R2_pred)
+R2_pred.lm <- function(mod, mod.r) {
+  1 - var(as.vector(mod$residuals)) / var(as.vector(mod.r$residuals))
 }
 
-R2_pred.glm <- function(mod = NA, mod.r = NA) {
-  y <- mod$y
-  SSE.pred <- var(y - stats::fitted(mod))
-  SSE.pred.r <- var(y - stats::fitted(mod.r))
-  R2_pred <- 1 - SSE.pred/SSE.pred.r
-  return(R2_pred)
+R2_pred.glm <- function(mod, mod.r) {
+  1 - var(glm_response(mod) - mod$fitted.values) / var(glm_response(mod.r) - mod.r$fitted.values)
 }
 
-R2_pred.lmerMod <- function(mod = NA, mod.r = NA) {
-    y <- model.frame(mod)[, 1]
-    SSE.pred <- var(y - fitted(mod))
-    SSE.pred.r <- var(y - stats::fitted(mod.r))
-    R2_pred <- 1 - SSE.pred/SSE.pred.r
-    return(R2_pred)
+R2_pred.lmerMod <- function(mod, mod.r) {
+  1 - var(as.vector(na.omit(resid(mod)))) / var(as.vector(na.omit(resid(mod.r))))
 }
 
-R2_pred.glmerMod <- function(mod = NA, mod.r = NA) {
-  y <- model.frame(mod)[, 1]
-  if(is.matrix(y)) y <- y[,1]/rowSums(y)
-  SSE.pred <- var(y - fitted(mod))
-  SSE.pred.r <- var(y - stats::fitted(mod.r))
-  R2_pred <- 1 - SSE.pred/SSE.pred.r
-  return(R2_pred)
+R2_pred.glmerMod <- function(mod, mod.r) {
+  1 - var(as.vector(na.omit(resid(mod, type = "response")))) /
+    var(as.vector(na.omit(resid(mod.r, type = "response"))))
 }
 
 R2_pred.phylolm <- function(mod = NULL, mod.r = NULL, phy = NULL) {
