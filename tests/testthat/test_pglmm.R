@@ -18,7 +18,9 @@ test_that("R2s of pglmm_compare models of each family", {
     fam <- switch(f, g = "gaussian", y = "poisson", "binomial")
     m <- q(phyr::pglmm_compare(as.formula(paste(f, "~ x")), family = fam, data = dc, phy = phy, REML = FALSE))
     r <- q(R2(m))
-    expect_equal(names(r), c("R2_lik", "R2_resid", "R2_pred"))
+    expected <- c("R2_resid", "R2_pred")
+    if (fam == "gaussian" || identical(m$method, "Laplace")) expected <- c("R2_lik", expected)
+    expect_equal(names(r), expected)
     expect_true(all(is.finite(r) & r < 1))
     # the default reduced model
     m0 <- q(pglmm_null_model(m))
@@ -87,4 +89,76 @@ test_that("pglmm_compare uses only the fixed part for the predictor variance", {
   m <- q(phyr::pglmm_compare(b ~ x, data = dc, family = "binomial", phy = phy, REML = FALSE))
   v <- var(as.vector(m$X %*% m$B)) + pglmm_compare_ranef_var(m)
   expect_equal(R2_resid(m, sigma2_d = "NS"), v / (v + pi^2 / 3))
+})
+
+test_that("reduced models must use compatible responses, families and trials", {
+  m <- q(phyr::pglmm_compare(cbind(k, nk) ~ x, data = dc, family = "binomial", phy = phy, REML = FALSE))
+  r <- glm(cbind(k, nk) ~ 1, data = dc, family = binomial())
+  expect_equal(q(R2(m, r)), q(R2(m)))
+  expect_error(R2_resid(m, glm(y ~ 1, data = dc, family = poisson())), "family")
+  expect_error(R2_pred(m, glm(cbind(k, nk) ~ 1, data = dc[-1, ], family = binomial())), "observations")
+  expect_error(R2_pred(m, glm(cbind(nk, k) ~ 1, data = dc, family = binomial())), "response")
+  expect_error(R2_resid(m, glm(cbind(2*k, 2*nk) ~ 1, data = dc, family = binomial())), "trials")
+  expect_equal(R2_pred(m, glm(cbind(k, nk) ~ 1, data = dc[n:1, ], family = binomial())), R2_pred(m))
+})
+
+test_that("R2_lik rejects working and restricted likelihoods in either model", {
+  m <- q(phyr::pglmm_compare(g ~ x, data = dc, phy = phy, REML = FALSE))
+  r <- m
+  r$REML <- TRUE
+  expect_error(R2_lik(m, r), "REML = FALSE")
+  expect_message(ans <- suppressWarnings(R2(r)), "REML = FALSE")
+  expect_equal(names(ans), c("R2_resid", "R2_pred"))
+  r$bayes <- TRUE
+  expect_error(R2_lik(m, r), "bayes")
+  m$family <- "poisson"
+  m$method <- "PQL"
+  expect_error(R2_lik(m), "PQL")
+})
+
+test_that("pglmm null models retain offsets, prior weights and binomial links", {
+  skip_if_not("weights" %in% names(formals(phyr::pglmm)))
+  d <- transform(dc, site = factor(rep(1:10, each = 6)), w = rep(1:3, 20), o = x / 3)
+  m <- q(phyr::pglmm(y ~ x + offset(o) + (1 | site), d, weights = w, family = "poisson", REML = FALSE))
+  r <- glm(y ~ 1 + offset(o), data = d, weights = w, family = poisson())
+  expect_equal(R2(m), R2(m, r))
+  expect_equal(R2_pred(m), 1 - var(d$y - as.vector(m$mu)) / var(d$y - fitted(r)))
+  expect_error(R2_lik(m, glm(y ~ 1, data = d, family = poisson())), "weights")
+  d$trials <- 4
+  d$p <- d$k / 4
+  for (link in c("probit", "cloglog")) {
+    m <- q(phyr::pglmm(p ~ x + (1 | site), d, weights = trials,
+                       family = binomial(link), REML = FALSE))
+    r <- glm(cbind(k, nk) ~ 1, data = d, family = binomial(link))
+    expect_equal(R2(m), R2(m, r))
+    expect_equal(pglmm_response(m), d$p)
+    expect_equal(family(pglmm_null_model(m))$link, link)
+    expect_equal(pglmm_sig2e(d$p, fitted(r), "binomial", link, "s2w"),
+                 var(resid(r, type = "working")))
+  }
+})
+
+test_that("Gamma likelihood R2 is invariant to changes in the response units", {
+  skip_if_not(utils::packageVersion("phyr") >= "1.4.0")
+  d <- transform(dc, site = factor(rep(1:10, each = 6)), y = exp(g / 2))
+  fit <- function(d) q(phyr::pglmm(y ~ x + (1 | site), d, family = "Gamma", REML = FALSE))
+  m <- fit(d)
+  r <- glm(y ~ 1, data = d, family = Gamma(link = "log"))
+  a <- MASS::gamma.shape(r)$alpha
+  ll <- sum(dgamma(d$y, shape = a, rate = a / fitted(r), log = TRUE))
+  expect_equal(R2_lik(m), as.numeric(1 - exp(2 * (ll - m$logLik) / nrow(d))), tolerance = 1e-6)
+  d$y <- d$y / 100
+  expect_equal(R2_lik(m), R2_lik(fit(d)), tolerance = 1e-5)
+})
+
+test_that("zero-inflated predictions use the response mean", {
+  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  d <- transform(dc, site = factor(rep(1:10, each = 6)))
+  d$y[seq(1, n, 3)] <- 0
+  m <- q(phyr::pglmm(y ~ x + (1 | site), d, family = "zeroinflated.poisson",
+                     add.obs.re = FALSE, REML = FALSE))
+  expected <- 1 - var(d$y - (1 - m$zi) * as.vector(m$mu)) / var(d$y)
+  expect_equal(R2_pred(m), expected)
+  expect_equal(q(R2(m)), c(R2_pred = expected))
+  expect_equal(R2_lik(m, m), 0)
 })

@@ -267,47 +267,12 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
       return(R2_lik.gls(mod, mod.r))
     }
 
-    if (class(mod)[1] %in% c("communityPGLMM", "pglmm", "pglmm_compare")) {
-      if (mod$bayes == TRUE) {
-        stop("R2_lik is not defined for pglmm(bayes == TRUE).")
-      }
-        
-      if (isTRUE(mod$REML)) {
-        warning("mod was fit with REML, so you should refit it with REML = F")
-      }
-      # binomial and poisson models fitted by PQL (the default before phyr
-      # 1.4.0) have the log-likelihood of the working gaussian model
-      if (mod$family != "gaussian" && !identical(mod$method, "Laplace")) {
-        warning("mod was not fit with method = \"Laplace\" (phyr >= 1.4.0): its log-likelihood ",
-                "is that of the PQL working model, not of the model.")
-      }
-
-      if (!is.object(mod.r)) {
-        mod.r <- pglmm_null_model(mod)
-      }
-      if (!any(class(mod.r) %in% c("communityPGLMM", "pglmm", "pglmm_compare", "glm", "lm"))) {
-        stop("mod.r must be class communityPGLMM, pglmm, pglmm_compare, glm, or lm.")
-      }
-      return(R2_lik.pglmm(mod, mod.r))
+    if (is_pglmm(mod)) {
+      problem <- pglmm_lik_problem(mod)
+      if (is.null(problem)) problem <- pglmm_lik_problem(mod.r)
+      if (!is.null(problem)) stop(problem)
+      return(R2_lik.pglmm(mod, pglmm_reduced(mod, mod.r)))
     }
-
-    # if (class(mod)[1] == "communityPGLMM") {
-    #    if (mod$family == "binomial") 
-    #      stop("Binary communityPGLMMs do not have log likelihood,
-    #               If you are interested in LRT of random terms, use
-    #               phyr::communitypglmm_binary.LRT()")
-    #   if (mod$REML == TRUE) 
-    #     warning("mod was fitted with REML, so you should refit it with REML = F")
-    #   
-    #   if (!is.object(mod.r)) {
-    #         y <- mod$Y
-    #         mod.r <- lm(y ~ 1)
-    #   }
-    #   if (!is.element(class(mod.r)[1], c("communityPGLMM", "lm"))) {
-    #       stop("mod.r must be class communityPGLMM or lm.")
-    #   }
-    #   return(R2_lik.communityPGLMM(mod, mod.r))
-    # }
 }
 
 R2_lik.lm <- function(mod = NULL, mod.r = NULL) {
@@ -379,19 +344,30 @@ R2_lik.gls <- function(mod = NULL, mod.r = NULL) {
 
 R2_lik.pglmm <- function(mod = NULL, mod.r = NULL) {
   n <- nrow(mod$X)
-  if (any(class(mod.r) %in% c("lm", "glm"))) {
-    ll.r <- logLik(mod.r)[[1]]
+  if (inherits(mod.r, "glm") && mod$family %in% c("Gamma", "gamma")) {
+    # logLik.glm uses an approximate dispersion for Gamma. Estimate the
+    # common shape by ML, with prior weights multiplying the log densities.
+    y <- as.vector(model.response(model.frame(mod.r)))
+    mu <- mod.r$fitted.values
+    w <- mod.r$prior.weights
+    d <- sum(w * (y / mu - 1 - log(y / mu))) / sum(w)
+    if (d <= 0) stop("Gamma shape is undefined for a perfect fit.")
+    shape <- stats::uniroot(function(a) log(a) - digamma(a) - d,
+                            c(0.01 / d, 2 / d), tol = 1e-10)$root
+    ll.r <- sum(w * stats::dgamma(y, shape = shape, rate = shape / mu, log = TRUE))
+  } else if (inherits(mod.r, "lm")) {
+    ll.r <- as.numeric(logLik(mod.r))
   } else {
-    ll.r <- mod.r$logLik
+    ll.r <- as.numeric(mod.r$logLik)
   }
   ll <- as.numeric(mod$logLik)
-  ll.r <- as.numeric(ll.r)
-  if (mod$family == "gaussian") {
-    R2_lik <- 1 - exp(-2/n * (ll - ll.r))
-  } else {
-    # as for glmerMod (with method = "Laplace", the log-likelihood of pglmm is
-    # that of glmer and glmmTMB)
-    R2_lik <- (1 - exp(-2/n * (ll - ll.r)))/(1 - exp(2/n * ll.r))
+  if (length(ll) != 1 || length(ll.r) != 1 || !is.finite(ll) || !is.finite(ll.r)) {
+    stop("Both models must have a finite log-likelihood.")
   }
-  return(R2_lik)
+  r2 <- -expm1(-2 * (ll - ll.r) / n)
+  # Only probability masses are bounded by one. Applying the correction
+  # to continuous densities would change R2 when the units of y change.
+  if (mod$family %in% c("gaussian", "Gamma", "gamma", "beta")) return(r2)
+  if (ll.r == 0) stop("R2_lik is undefined for a reduced log-likelihood of zero.")
+  r2 / -expm1(2 * ll.r / n)
 }

@@ -320,11 +320,7 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     
     if (is_pglmm(mod)) {
       if (!pglmm_has_resid(mod)) stop("There is no R2_resid method for this pglmm model.")
-      if (is.null(mod.r)) mod.r <- pglmm_null_model(mod)
-      if (!is_pglmm(mod.r) && !inherits(mod.r, "lm")) {
-        stop("mod.r must be a pglmm, pglmm_compare, lm or glm model.")
-      }
-      return(R2_resid.pglmm(mod, mod.r, sigma2_d))
+      return(R2_resid.pglmm(mod, pglmm_reduced(mod, mod.r), sigma2_d))
     }
 
     if (class(mod)[1] == "binaryPGLMM") {
@@ -639,8 +635,7 @@ R2_resid.pglmm <- function(mod, mod.r, sigma2_d) {
   if (mod$family == "gaussian") {
     return(1 - pglmm_resid_var(mod) / pglmm_resid_var(mod.r))
   }
-  y <- pglmm_response(mod)
-  1 - pglmm_resid_fraction(mod, y, sigma2_d) / pglmm_resid_fraction(mod.r, y, sigma2_d)
+  1 - pglmm_resid_fraction(mod, sigma2_d) / pglmm_resid_fraction(mod.r, sigma2_d)
 }
 
 # As for lmer, use the residual variance. For pglmm_compare the phylogenetic
@@ -657,14 +652,18 @@ pglmm_resid_var <- function(mod) {
 
 # As for glmer, the variance of the fixed part is var(X beta). Including
 # the fitted random effects here would count their variation twice.
-pglmm_resid_fraction <- function(mod, y, sigma2_d) {
+pglmm_resid_fraction <- function(mod, sigma2_d) {
   if (inherits(mod, "glm")) {
+    y <- model.response(model.frame(mod))
+    if (is.matrix(y)) y <- y[, 1] / rowSums(y)
+    if (is.factor(y)) y <- as.numeric(y) - 1
     mu <- as.vector(mod$fitted.values)
     eta <- as.vector(mod$linear.predictors)
     fam <- family(mod)$family
     link <- family(mod)$link
     s2 <- 0
   } else {
+    y <- pglmm_response(mod)
     mu <- as.vector(mod$mu)
     eta <- as.vector(mod$X %*% mod$B)
     if (!is.null(mod$offset)) eta <- eta + as.vector(mod$offset)

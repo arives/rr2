@@ -309,15 +309,22 @@ R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "
     }
     
     if (is_pglmm(mod)) {
-      if (lik && isTRUE(mod$bayes)) {
-        message("Models of class pglmm with bayes = TRUE do not have a R2_lik method.")
-        lik <- FALSE
+      if (lik) {
+        problem <- pglmm_lik_problem(mod)
+        if (is.null(problem)) problem <- pglmm_lik_problem(mod.r)
+        if (is.null(problem) && is.null(mod.r) && !pglmm_has_null(mod)) {
+          problem <- "Supply mod.r for R2_lik of this pglmm model."
+        }
+        if (!is.null(problem)) {
+          message(problem)
+          lik <- FALSE
+        }
       }
       if (resid && !pglmm_has_resid(mod)) {
         message("There is no R2_resid method for this pglmm model.")
         resid <- FALSE
       }
-      if (is.null(mod.r) && (lik || resid || pred)) mod.r <- pglmm_null_model(mod)
+      if (is.null(mod.r) && (lik || resid)) mod.r <- pglmm_null_model(mod)
     }
 
     # gls does not have a R2_resid method

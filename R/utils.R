@@ -292,32 +292,108 @@ pglmm_link <- function(mod) {
   switch(mod$family, binomial = "logit", gaussian = "identity", "log")
 }
 
-# The response of a pglmm fit on the scale of mu: the proportion of successes
-# for binomial data with more than one trial (phyr stores the number of
-# successes in Y and the number of trials in size)
+pglmm_trials <- function(mod) {
+  mod$family %in% c("binomial", "betabinomial", "zeroinflated.binomial", "zeroinflatedbinomial1")
+}
+
+pglmm_size <- function(mod) {
+  size <- mod$size
+  if (is.null(size) && isTRUE(mod$bayes)) size <- mod$inla.model$.args$Ntrials
+  if (is.null(size)) 1 else as.vector(size)
+}
+
+# phyr stores successes in Y and trials in size. The fitted mean is a
+# probability, including for proportions fitted with weights.
 pglmm_response <- function(mod) {
   y <- as.vector(mod$Y)
-  if (mod$family == "binomial" && !is.null(mod$size) && any(mod$size != 1)) y <- y / mod$size
+  if (pglmm_trials(mod)) y <- y / pglmm_size(mod)
   y
 }
 
-# The reduced (intercept-only) model of the family of a pglmm fit, used when
-# mod.r is not given
+pglmm_has_null <- pglmm_has_resid
+
+# Keep the link, offset and weights of the full model in the null model.
+# Binomial trial counts already include the weights.
 pglmm_null_model <- function(mod) {
+  if (!pglmm_has_null(mod)) stop("Supply mod.r for this pglmm model.")
   y <- as.vector(mod$Y)
   fam <- mod$family
-  if (fam == "gaussian") return(stats::lm(y ~ 1))
-  if (fam == "binomial") {
-    size <- if (is.null(mod$size)) 1 else mod$size
-    if (any(size != 1) || any(y < 0 | y > 1)) {
-      return(stats::glm(cbind(y, size - y) ~ 1, family = "binomial"))
-    }
-    return(stats::glm(y ~ 1, family = "binomial"))
+  w <- mod$prior.weights
+  if (is.null(w) || pglmm_trials(mod)) w <- rep(1, length(y))
+  o <- mod$offset
+  if (is.null(o)) o <- rep(0, length(y))
+  if (fam == "gaussian") return(stats::lm(y ~ 1, weights = w, offset = o))
+  if (fam == "nbinomial") {
+    offset <- stats::offset
+    return(MASS::glm.nb(y ~ 1 + offset(o), weights = w))
   }
-  if (fam == "poisson") return(stats::glm(y ~ 1, family = "poisson"))
-  if (fam == "nbinomial") return(MASS::glm.nb(y ~ 1))
-  if (fam %in% c("Gamma", "gamma")) return(stats::glm(y ~ 1, family = stats::Gamma(link = "log")))
-  stop("There is no default reduced model for pglmm models of family ", fam, "; give mod.r.")
+  if (fam == "binomial") {
+    size <- pglmm_size(mod)
+    if (any(size != 1)) y <- cbind(y, size - y)
+    f <- stats::binomial(link = pglmm_link(mod))
+  } else if (fam == "poisson") {
+    f <- stats::poisson()
+  } else {
+    f <- stats::Gamma(link = "log")
+  }
+  stats::glm(y ~ 1, weights = w, offset = o, family = f)
+}
+
+# Reject comparisons on different data before R can recycle a shorter
+# response. A pglmm_compare fit may have reordered the rows by tip label.
+pglmm_reduced <- function(mod, mod.r) {
+  if (is.null(mod.r)) return(pglmm_null_model(mod))
+  trials <- pglmm_trials(mod)
+  if (is_pglmm(mod.r)) {
+    fam <- mod.r$family
+    link <- pglmm_link(mod.r)
+    y <- pglmm_response(mod.r)
+    w <- if (trials) pglmm_size(mod.r) else mod.r$prior.weights
+    rows <- rownames(mod.r$X)
+  } else if (inherits(mod.r, "lm")) {
+    fam <- family(mod.r)$family
+    if (grepl("^Negative Binomial", fam)) fam <- "nbinomial"
+    link <- family(mod.r)$link
+    mf <- model.frame(mod.r)
+    y <- model.response(mf)
+    if (is.matrix(y) && ncol(y) == 2) y <- y[, 1] / rowSums(y)
+    if (is.factor(y)) y <- as.numeric(y) - 1
+    w <- if (inherits(mod.r, "glm")) mod.r$prior.weights else mod.r$weights
+    rows <- rownames(mf)
+  } else {
+    stop("mod.r must be a pglmm, pglmm_compare, lm or glm model.")
+  }
+  if (tolower(fam) != tolower(mod$family) || link != pglmm_link(mod)) {
+    stop("mod and mod.r must have the same family and link.")
+  }
+  n <- nrow(mod$X)
+  if (length(y) != n) stop("mod and mod.r must use the same observations.")
+  idx <- seq_len(n)
+  if (!is.null(rownames(mod$X)) && setequal(rownames(mod$X), rows)) {
+    idx <- match(rownames(mod$X), rows)
+  }
+  same <- function(x, z, default = 1) {
+    value <- function(a) if (is.null(a)) rep(default, n) else rep_len(as.numeric(a), n)
+    isTRUE(all.equal(value(x), value(z)[idx], tolerance = 1e-12))
+  }
+  if (!same(pglmm_response(mod), y)) stop("mod and mod.r must have the same response.")
+  if (!same(if (trials) pglmm_size(mod) else mod$prior.weights, w)) {
+    stop("mod and mod.r must have the same weights or numbers of trials.")
+  }
+  if (!same(mod$samp_var, mod.r$samp_var, 0)) stop("mod and mod.r must have the same sampling variances.")
+  mod.r
+}
+
+# Neither a working likelihood nor a restricted likelihood is the ML
+# likelihood of the response required by R2_lik().
+pglmm_lik_problem <- function(mod) {
+  if (!is_pglmm(mod)) return(NULL)
+  if (isTRUE(mod$bayes)) return("R2_lik is not defined for pglmm(bayes = TRUE).")
+  if (mod$family != "gaussian" && !identical(mod$method, "Laplace")) {
+    return("R2_lik requires a likelihood. Refit PQL models with method = 'Laplace'.")
+  }
+  if (isTRUE(mod$REML)) return("Refit pglmm models with REML = FALSE for R2_lik.")
+  NULL
 }
 
 # The distribution-specific variance sigma2_d of R2_resid() for a family and

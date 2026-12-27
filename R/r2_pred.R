@@ -307,22 +307,8 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
       return(R2_pred.gls(mod, mod.r))
     }
 
-    if (any(class(mod) %in% c("pglmm", "communityPGLMM", "pglmm_compare"))) {
-      if (!is.object(mod.r)) {
-        mod.r <- pglmm_null_model(mod)
-      }
-      
-      if (!any(class(mod.r) %in% c("pglmm", "communityPGLMM", "pglmm_compare", "lm", "glm"))) {
-        stop("mod.r must be of class pglmm, communityPGLMM, pglmm_compare, lm, or glm.")
-      }
-      if (mod$family == "gaussian") {
-        if(gaussian.pred == "nearest_node") warning("Predictions are made with gaussian.pred = nearest_node")
-        if(mod$bayes == TRUE) warning("Predictions are made with gaussian.pred = nearest_node for models with bayes = TRUE")
-        return(R2_pred.pglmm.gaussian(mod, mod.r, gaussian.pred = gaussian.pred))
-      }
-        
-      if (mod$family != "gaussian") 
-        return(R2_pred.pglmm.glm(mod, mod.r))
+    if (is_pglmm(mod)) {
+      return(R2_pred.pglmm(mod, mod.r, gaussian.pred))
     }
 
     if (class(mod)[1] == "binaryPGLMM") {
@@ -339,27 +325,6 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
       }
       return(R2_pred.binaryPGLMM(mod, mod.r)[1])
     }
-    
-    # if (class(mod)[1] == "communityPGLMM") {
-    #     if (!is.object(mod.r)) {
-    #         y <- mod$Y
-    #         if (mod$family == "gaussian") {
-    #             mod.r <- lm(y ~ 1)
-    #         }
-    #         if (mod$family == "binomial") {
-    #             mod.r <- glm(y ~ 1, family = "binomial")
-    #         }
-    #     }
-    #     
-    #     if (any(class(mod) %in% c("communityPGLMM", "lm", "glm"))) {
-    #         stop("mod.r must be of class communityPGLMM, lm, or glm (binomial model).")
-    #     }
-    #     
-    #     if (mod$family == "gaussian") 
-    #         return(R2_pred.communityPGLMM.gaussian(mod, mod.r))
-    #     if (mod$family == "binomial") 
-    #         return(R2_pred.communityPGLMM.binomial(mod, mod.r))
-    # }
 }
 
 R2_pred.lm <- function(mod = NA, mod.r = NA) {
@@ -532,162 +497,26 @@ R2_pred.binaryPGLMM <- function(mod = NULL, mod.r = NULL) {
     return(1 - SSE.pred/SSE.pred.r)
 }
 
-# pglmm.gaussian.predict <- function(mod) {
-#     y <- matrix(mod$Y, ncol=1)
-#     X <- mod$X
-#     n <- dim(X)[1]
-#     fit <- X %*% mod$B
-#     R <- y - fit
-#     V <- solve(mod$iV)
-#     v <- V
-#     for (i in 1:n) {
-#         v[i, i] <- max(V[i, -i])
-#     }
-#     Rhat <- v %*% mod$iV %*% R
-#     Yhat <- as.numeric(fit + Rhat)
-#     return(Yhat)
-# }
-
-R2_pred.pglmm.glm <- function(mod = NULL, mod.r = NULL) {
-  # full model (the response on the scale of mu: proportions for binomial
-  # data with more than one trial)
-  y <- pglmm_response(mod)
-  SSE.pred <- var(y - as.vector(mod$mu))
-
-  # reduced model
-  if (any(is.element(class(mod.r), c("pglmm", "pglmm_compare","communityPGLMM")))){
-    SSE.pred.r <- var(pglmm_response(mod.r) - as.vector(mod.r$mu))
-  }
-  if (inherits(mod.r, "glm")) {
-    Yhat.r <- stats::fitted(mod.r)
-    SSE.pred.r <- var(y - Yhat.r)
-  }
-  
-  return(as.numeric(1 - SSE.pred/SSE.pred.r))
-}
-
-R2_pred.pglmm.gaussian <- function(mod = NULL, mod.r = NULL, gaussian.pred = gaussian.pred) {
-
-    # full model
-    Yhat <- pglmm_predicted_values(mod, gaussian.pred = gaussian.pred)
-    SSE.pred <- as.numeric(var(mod$Y - Yhat))
-
-    # reduced model
-    if (any(is.element(class(mod.r), c("pglmm", "pglmm_compare","communityPGLMM")))){
-        Yhat.r <- pglmm_predicted_values(mod.r, gaussian.pred = gaussian.pred)
-        SSE.pred.r <- as.numeric(var(mod.r$Y - Yhat.r))
+R2_pred.pglmm <- function(mod, mod.r, gaussian.pred) {
+  error.var <- function(m) {
+    if (inherits(m, "glm")) return(var(as.vector(stats::na.omit(resid(m, type = "response")))))
+    if (inherits(m, "lm")) return(var(as.vector(m$residuals)))
+    if (m$family == "gaussian") {
+      mu <- pglmm_predicted_values(m, gaussian.pred = gaussian.pred)[[1]]
+    } else if (grepl("^zeroinflated", m$family)) {
+      mu <- pglmm_predicted_values(m, type = "response")[[1]]
+    } else {
+      mu <- as.vector(m$mu)
     }
-    
-    if (inherits(mod.r, "lm")) {
-        y.r <- model.frame(mod.r)[, 1]
-        Yhat.r <- stats::fitted(mod.r)
-        SSE.pred.r <- var(y.r - Yhat.r)
-    }
-    
-    return(as.numeric(1 - SSE.pred/SSE.pred.r))
-}
+    var(pglmm_response(m) - mu)
+  }
 
-# R2_pred.communityPGLMM.binomial <- function(mod = NULL, mod.r = NULL) {
-#     y <- mod$Y
-#     Yhat <- mod$mu
-#     SSE.pred <- var(y - Yhat)
-#     
-#     if (class(mod.r)[1] == "communityPGLMM") {
-#         y.r <- mod.r$Y
-#         Yhat.r <- mod.r$mu
-#         SSE.pred.r <- var(y.r - Yhat.r)
-#     }
-#     
-#     if (class(mod.r)[1] == "glm") {
-#         y.r <- mod.r$y
-#         Yhat.r <- mod.r$fitted.values
-#         SSE.pred.r <- var(y.r - Yhat.r)
-#     }
-#     
-#     return(1 - SSE.pred/SSE.pred.r)
-# }
-# 
-# # these two versions for communitypglmm and lmer work like R2_pred for phylolm
-# # objects, in which the points are predicted for tips after removing the tip
-# # values.
-# pglmm_predict_alt <- function(mod) {
-#     Y <- mod$Y
-#     X <- mod$X
-#     n <- dim(X)[1]
-#     fit <- X %*% mod$B
-#     R <- Y - fit
-#     V <- solve(mod$iV)
-#     Rhat <- matrix(0, nrow = n, ncol = 1)
-#     for (j in 1:n) {
-#         r <- R[-j]
-#         VV <- V[-j, -j]
-#         iVV <- solve(VV)
-#         v <- V[j, -j]
-#         Rhat[j] <- v %*% iVV %*% r
-#     }
-#     Yhat <- as.numeric(fit + Rhat)
-#     return(Yhat)
-# }
-# 
-# R2_pred.communityPGLMM.gaussian.alt <- function(mod = NULL, mod.r = NULL) {
-#     Yhat <- pglmm_predict_alt(mod)
-#     SSE.pred <- var(mod$Y - Yhat)
-#     
-#     # reduced model
-#     if (class(mod.r) == "communityPGLMM") {
-#         Yhat.r <- pglmm_predict_alt(mod.r)
-#         SSE.pred.r <- var(mod.r$Y - Yhat.r)
-#     }
-#     
-#     if (class(mod.r) == "lm") {
-#         Y.r <- model.frame(mod.r)[, 1]
-#         Yhat.r <- stats::fitted(mod.r)
-#         SSE.pred.r <- var(Y.r - Yhat.r)
-#     }
-#     
-#     return(1 - SSE.pred/SSE.pred.r)
-# }
-# 
-# mer.predict.alt <- function(mod) {
-#     Y <- model.frame(mod)[, 1]
-#     X <- model.matrix(mod)
-#     n <- dim(X)[1]
-#     fit <- X %*% lme4::fixef(mod)
-#     R <- Y - fit
-#     s2 <- lme4::getME(mod, "theta")^2
-#     n.re <- length(s2)
-#     Zt <- lme4::getME(mod, "Ztlist")
-#     V <- diag(n)
-#     for (i in 1:n.re) V <- V + s2[i] * t(Zt[[i]]) %*% Zt[[i]]
-#     V <- sigma(mod)^2 * V
-#     V <- V/det(V)^(1/n)
-#     
-#     Rhat <- matrix(0, nrow = n, ncol = 1)
-#     for (j in 1:n) {
-#         r <- R[-j]
-#         VV <- V[-j, -j]
-#         iVV <- solve(VV)
-#         v <- V[j, -j]
-#         Rhat[j] <- v %*% iVV %*% r
-#     }
-#     
-#     Yhat <- as.numeric(fit + Rhat)
-# }
-# 
-# R2_pred.lmer.gaussian.alt <- function(mod = NULL, mod.r = NULL) {
-#     Y <- model.frame(mod)[, 1]
-#     Yhat <- mer.predict.alt(mod)
-#     SSE.pred <- var(Y - Yhat)
-#     
-#     # reduced model
-#     if (class(mod.r) == "lmerMod") {
-#         Yhat.r <- mer.predict.alt(mod.r)
-#     }
-#     
-#     if (class(mod.r) == "lm") {
-#         Yhat.r <- stats::fitted(mod.r)
-#     }
-#     
-#     SSE.pred.r <- var(Y - Yhat.r)
-#     return(1 - SSE.pred/SSE.pred.r)
-# }
+  # With a constant null prediction the variance of the errors is var(y).
+  if (is.null(mod.r) && is.null(mod$offset)) {
+    reduced <- var(pglmm_response(mod))
+  } else {
+    mod.r <- pglmm_reduced(mod, mod.r)
+    reduced <- error.var(mod.r)
+  }
+  1 - error.var(mod) / reduced
+}
