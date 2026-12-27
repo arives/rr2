@@ -64,7 +64,9 @@ This is a parametric bootstrap conditional on the fitted design.
 
 \strong{Automatic refits.} For \code{lm} and \code{glm} the design,
   offset and positive prior weights are kept. Binomial weights count
-  trials. Gaussian simulations use the fitted residual standard deviation.
+  trials. For two-column binomial counts with additional group weights,
+  supply \code{bootstrap} to preserve the original grouping.
+  Gaussian simulations use the fitted residual standard deviation.
   Other GLMs need a family simulator. For \code{lmer} and \code{glmer},
   use unconditional simulations and \code{lme4::refit}.
 

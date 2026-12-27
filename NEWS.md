@@ -2,6 +2,7 @@
 
 * Added `R2_compare()` for named comparisons against multiple reduced fits and `R2_diagnostics()` to check the observations, fitting methods, baseline and available measures.
 * Added `R2_boot()` for paired parametric bootstrap intervals for total and partial R2. It returns the replicate estimates, warnings and failures, and accepts custom refits.
+* Two-column grouped binomial counts with additional weights require a custom bootstrap to preserve the grouping.
 * The three measures now share comparison checks and fit their automatic baseline once per call to `R2()`.
 
 * **Results can change.** Binomial and Poisson GLMs now use the same discrete likelihood correction as GLMMs. Continuous GLMMs use the unscaled likelihood ratio. Gamma GLM comparisons estimate the shape by maximum likelihood.

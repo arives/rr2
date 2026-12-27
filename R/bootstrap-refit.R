@@ -6,6 +6,11 @@ fit_rows <- function(m) {
 }
 
 paired_refits <- function(mod, mod.r, phy) {
+  # The default simulators combine group weights and trial counts. A
+  # refit to those pooled draws would change the original likelihood.
+  if (length(binomial_group_weights(mod)) || length(binomial_group_weights(mod.r))) {
+    stop("Supply bootstrap for repeated binomial groups with extra weights.")
+  }
   generate <- response_generator(mod, phy)
   full <- response_refitter(mod, phy)
   if (is.null(mod.r)) return(function() list(full(generate()), NULL))

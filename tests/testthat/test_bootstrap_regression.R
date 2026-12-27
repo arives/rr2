@@ -93,3 +93,12 @@ test_that("GLMM simulations use binary indicators for factors and counts for Poi
   set.seed(90)
   expect_equal(response_generator(p, NULL)(), as.numeric(y))
 })
+
+test_that("automatic bootstrap cannot pool repeated groups into larger binomial trials", {
+  d <- lme4::cbpp
+  m <- glm(cbind(incidence, size - incidence) ~ period, data = d, weights = 1 + as.numeric(period),
+           family = binomial())
+  expect_error(R2_boot(m, nsim = 2), "repeated binomial groups")
+  b <- R2_boot(m, nsim = 2, bootstrap = function(...) list(m, NULL))
+  expect_equal(b$draws[1, ], R2(m))
+})
