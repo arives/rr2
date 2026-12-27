@@ -47,7 +47,9 @@ check_comparison <- function(mod, mod.r) {
   if (!isTRUE(all.equal(a$y, b$y[idx], tolerance = 1e-12))) {
     stop("mod and mod.r must have the same response.")
   }
-  if (!isTRUE(all.equal(a$w, b$w[idx], tolerance = 1e-12))) {
+  # An lm baseline can express the independent part of a GLS covariance
+  # through its precision weights (e.g. inverse tip heights).
+  if (!inherits(mod, "gls") && !isTRUE(all.equal(a$w, b$w[idx], tolerance = 1e-12))) {
     stop("mod and mod.r must have the same weights or numbers of trials.")
   }
   invisible(NULL)

@@ -403,55 +403,45 @@ R2_resid.phylolm <- function(mod = NULL, mod.r = NULL, phy = NULL) {
   1 - scaled_var(mod) / scaled_var(mod.r)
 }
 
-R2_resid.gls.phylo <- function(mod = NULL, mod.r = NULL) {
-  
-  n <- mod$dims$N
-  
-  cormatrix <- nlme::corMatrix(mod$modelStruct$corStruct)
-  if(length(cormatrix)>1) {
-    cormatrix <- Matrix::bdiag(cormatrix)
-    cormatrix <- as.matrix(cormatrix)
-  }
-  
-  if(!is.null(attr(mod$modelStruct$varStruct, 'weights'))){
-    VCVdiag <- 1/attr(mod$modelStruct$varStruct, 'weights')
-    VCV.f <- diag(VCVdiag) %*% cormatrix %*% diag(VCVdiag)
-    phy.f <- ape::vcv2phylo(VCV.f)
-  }else{
-    phy.f <- ape::vcv2phylo(cormatrix)
-  }
-  
-  scal <- sum(phy.f$edge.length)/n
-  sigma2 <- mod$sigma^2
-  
-  if (inherits(mod.r, "gls")) {
-    
-    cormatrix.r <- nlme::corMatrix(mod.r$modelStruct$corStruct)
-    if(length(cormatrix.r)>1) {
-      cormatrix.r <- Matrix::bdiag(cormatrix.r)
-      cormatrix.r <- as.matrix(cormatrix.r)
+# Each tip adds its root-to-tip distance minus the longest path shared
+# with an earlier tip. This also counts a shared root edge exactly once.
+# Unlike rebuilding a tree from contiguous clades, this works in any order.
+tree_length <- function(V) {
+  heights <- diag(V)
+  total <- heights[1]
+  tol <- max(heights) * 1e-7
+  for (i in seq_along(heights)[-1]) {
+    prev <- seq_len(i - 1)
+    shared <- V[i, prev]
+    j <- which.max(shared)
+    # All earlier paths to i go through its attachment to path j.
+    if (min(shared) < -tol || shared[j] > heights[i] + tol ||
+        any(abs(shared - pmin(shared[j], V[j, prev])) > tol)) {
+      stop("GLS covariance has no corresponding tree. Check tip variances and weights.")
     }
-    if(!is.null(attr(mod.r$modelStruct$varStruct, 'weights'))){
-      VCVdiag <- 1/attr(mod.r$modelStruct$varStruct, 'weights')
-      VCV.r <- diag(VCVdiag) %*% cormatrix.r %*% diag(VCVdiag)
-      phy.r <- ape::vcv2phylo(VCV.r)
-    }else{
-      phy.r <- ape::vcv2phylo(cormatrix.r)
-    }
-    
-    scal.r <- sum(phy.r$edge.length)/n
-    sigma2.r <- mod.r$sigma^2
+    total <- total + heights[i] - shared[j]
   }
-  
-  if (inherits(mod.r, "lm")) {
-    X.r <- model.matrix(mod.r)
-    p.r <- dim(X.r)[2]
-    scal.r <- 1
-    sigma2.r <- (n - p.r)/n * stats::sigma(mod.r)^2
+  unname(total)
+}
+
+gls_scaled_var <- function(m) {
+  if (inherits(m, "lm")) {
+    w <- m$weights
+    scale <- if (is.null(w)) 1 else mean(1 / w[w > 0])
+    return(scale * stats::deviance(m) / stats::nobs(m))
   }
-  
-  R2_resid <- 1 - (scal * sigma2)/(scal.r * sigma2.r)
-  return(R2_resid)
+  w <- attr(m$modelStruct$varStruct, "weights")
+  if (is.null(w)) w <- rep(1, m$dims$N)
+  if (is.null(m$modelStruct$corStruct)) return(m$sigma^2 * mean(1 / w^2))
+  V <- nlme::corMatrix(m$modelStruct$corStruct)
+  if (!is.list(V)) V <- list(V)
+  groups <- rep(seq_along(V), vapply(V, nrow, integer(1)))
+  lengths <- Map(function(v, wi) tree_length(v / tcrossprod(wi)), V, split(w, groups))
+  m$sigma^2 * sum(unlist(lengths)) / m$dims$N
+}
+
+R2_resid.gls.phylo <- function(mod, mod.r) {
+  1 - gls_scaled_var(mod) / gls_scaled_var(mod.r)
 }
 
 R2_resid.pglmm <- function(mod, mod.r, sigma2_d) {

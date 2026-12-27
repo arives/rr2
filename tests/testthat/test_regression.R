@@ -122,3 +122,23 @@ test_that("measurement error and omitted tips are reflected in both PGLS measure
   expect_equal(R2(m, phy = phy), R2(m, phy = pruned))
   expect_error(R2(m, phy = ape::drop.tip(phy, 1)), "tip labels")
 })
+
+test_that("phylogenetic GLS uses independent baselines and is invariant to tip order", {
+  set.seed(512)
+  phy <- ape::rtree(35)
+  d <- data.frame(x = rnorm(35), y = rnorm(35), sp = phy$tip.label,
+                  v = diag(ape::vcv(phy)), row.names = phy$tip.label)
+  fit <- function(data) {
+    nlme::gls(y ~ x, data, correlation = ape::corBrownian(phy = phy, form = ~sp),
+              weights = nlme::varFixed(~ v), method = "ML")
+  }
+  m <- fit(d)
+  r <- nlme::gls(y ~ 1, data = d, method = "ML")
+  expect_equal(R2_resid(m, r), R2_resid(m))
+  expect_equal(R2_resid(m), 1 - m$sigma^2 * sum(phy$edge.length) / (35 * r$sigma^2))
+  expect_equal(R2_resid(fit(d[sample(35), ])), R2_resid(m))
+  rw <- nlme::gls(y ~ x, data = d, weights = nlme::varFixed(~ v), method = "ML")
+  expect_equal(R2_resid(m, rw), R2_resid(m, lm(y ~ x, data = d, weights = 1/v)))
+  expect_equal(R2_resid(m, rw), R2_resid(m, lm(y ~ x, data = d, weights = 10/v)))
+  expect_equal(tree_length(ape::vcv(phy) + 1), sum(phy$edge.length) + 1)
+})
