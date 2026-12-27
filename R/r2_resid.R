@@ -215,7 +215,7 @@
 #' 
 #' Nakagawa S., Johnson P. C. D., Schielzeth H. 2017. The coefficient of determination R2 and intra-class correlation coefficient from generalized linear mixed-effects models revisited and expanded. Journal of the Royal Society Interface, 14.
 #' 
-R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"), phy = NULL) {
+R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS", "delta"), phy = NULL) {
     if (class(mod)[1] == "merModLmerTest") 
         class(mod) <- "lmerMod"
     
@@ -224,11 +224,10 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     }
     
     sigma2_d <- match.arg(sigma2_d)
-    if (!is.null(sigma2_d) && !is.element(sigma2_d, c("s2w", "NS", "rNS"))) 
-        stop("Please specify residual variance c('s2w', 'NS', 'rNS').")
-    if (is.null(sigma2_d)) 
-        sigma2_d <- "s2w"
-    
+    if (sigma2_d == "delta" && (!is_pglmm(mod) || pglmm_has_null(mod))) {
+      stop("The delta approximation is unavailable for this model.")
+    }
+
     if (class(mod)[1] == "lm") {
         if (!is.object(mod.r)) {
             mod.r <- null_model(mod)
@@ -313,7 +312,11 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     }
     
     if (is_pglmm(mod)) {
-      if (!pglmm_has_resid(mod)) stop("There is no R2_resid method for this pglmm model.")
+      problem <- pglmm_resid_problem(mod, mod.r)
+      if (!is.null(problem)) stop(problem)
+      if (is.null(mod.r) && !pglmm_has_null(mod)) {
+        return(1 - glm_resid_fraction(mod, sigma2_d))
+      }
       return(R2_resid.pglmm(mod, pglmm_reduced(mod, mod.r), sigma2_d))
     }
 
@@ -502,8 +505,36 @@ glm_resid_fraction <- function(mod, sigma2_d) {
     link <- pglmm_link(mod)
     s2 <- if (inherits(mod, "pglmm_compare")) pglmm_compare_ranef_var(mod) else pglmm_ranef_var(mod)
   }
-  sig2e <- glm_sig2e(y, mu, fam, link, sigma2_d)
+  if (is_pglmm(mod) && !pglmm_has_null(mod)) {
+    sig2e <- pglmm_sig2e(mod, y, mu, sigma2_d)
+  } else {
+    sig2e <- glm_sig2e(y, mu, fam, link, sigma2_d)
+  }
   sig2e / (var(eta) + s2 + sig2e)
 }
 
 R2_resid.binaryPGLMM <- R2_resid.glm
+
+# Variance of the working residuals or the geometric mean of the
+# observation-specific delta approximations on the same predictor scale.
+pglmm_sig2e <- function(mod, y, mu, sigma2_d) {
+  if (!sigma2_d %in% c("s2w", "delta")) {
+    stop("Use sigma2_d = 's2w' or 'delta' for this family.")
+  }
+  derivative <- mu * (1 - mu)
+  if (any(!is.finite(derivative) | derivative <= 0)) {
+    stop("The fitted mean is on the boundary. Cannot compute R2_resid.")
+  }
+  if (sigma2_d == "s2w") return(var((y - mu) / derivative))
+
+  phi <- mod$phi
+  if (length(phi) != 1 || is.na(phi) || phi <= 0) stop("A positive precision phi is required.")
+  # For beta-binomial proportions, write the multiplier as
+  # (1 + (n - 1) / (1 + phi)) / n to include the binomial limit phi = Inf.
+  scale <- 1 / (1 + phi)
+  if (mod$family == "betabinomial") {
+    n <- pglmm_size(mod)
+    scale <- (1 + (n - 1) * scale) / n
+  }
+  exp(mean(log(scale / derivative)))
+}

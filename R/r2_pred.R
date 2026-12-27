@@ -408,7 +408,7 @@ R2_pred.pglmm <- function(mod, mod.r, gaussian.pred) {
   }
 
   # With a constant null prediction the variance of the errors is var(y).
-  if (is.null(mod.r) && is.null(pglmm_offset(mod))) {
+  if (is.null(mod.r) && pglmm_constant_baseline(mod)) {
     reduced <- var(pglmm_response(mod))
   } else {
     mod.r <- pglmm_reduced(mod, mod.r)

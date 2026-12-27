@@ -305,7 +305,7 @@
 #' R2(z.nested, z.sp)
 #' R2(z.f)
 
-R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "rNS"), 
+R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "rNS", "delta"),
     lik = TRUE, resid = TRUE, pred = TRUE, ...) {
     
     if (all(!lik, !resid, !pred)) 
@@ -338,11 +338,14 @@ R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "
           lik <- FALSE
         }
       }
-      if (resid && !pglmm_has_resid(mod)) {
-        message("There is no R2_resid method for this pglmm model.")
-        resid <- FALSE
+      if (resid) {
+        problem <- pglmm_resid_problem(mod, mod.r)
+        if (!is.null(problem)) {
+          message(problem)
+          resid <- FALSE
+        }
       }
-      if (is.null(mod.r) && (lik || resid)) mod.r <- pglmm_null_model(mod)
+      if (is.null(mod.r) && (lik || resid) && pglmm_has_null(mod)) mod.r <- pglmm_null_model(mod)
     }
 
     # gls does not have a R2_resid method

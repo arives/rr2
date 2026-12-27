@@ -303,7 +303,7 @@ is_pglmm <- function(mod) {
   inherits(mod, c("pglmm", "communityPGLMM", "pglmm_compare"))
 }
 
-pglmm_has_resid <- function(mod) {
+pglmm_has_null <- function(mod) {
   is.null(mod$samp_var) &&
     mod$family %in% c("gaussian", "binomial", "poisson", "nbinomial", "Gamma", "gamma")
 }
@@ -311,7 +311,8 @@ pglmm_has_resid <- function(mod) {
 pglmm_link <- function(mod) {
   link <- attr(mod$family, "link")
   if (!is.null(link)) return(link)
-  switch(mod$family, binomial = "logit", gaussian = "identity", "log")
+  switch(mod$family, binomial = , beta = , betabinomial = "logit",
+         gaussian = "identity", "log")
 }
 
 pglmm_trials <- function(mod) {
@@ -346,7 +347,26 @@ pglmm_offset <- function(mod) {
   NULL
 }
 
-pglmm_has_null <- pglmm_has_resid
+# The residual fraction of an intercept-only model is one, even when
+# there is no lm/glm equivalent to fit for a likelihood comparison.
+pglmm_constant_baseline <- function(mod) {
+  o <- pglmm_offset(mod)
+  is.null(o) || all(o == o[1])
+}
+
+pglmm_resid_problem <- function(mod, mod.r) {
+  if (pglmm_has_null(mod)) return(NULL)
+  if (!is.null(mod$samp_var)) {
+    return("R2_resid is unavailable for models with known sampling variances.")
+  }
+  if (!mod$family %in% c("beta", "betabinomial")) {
+    return("There is no R2_resid method for this pglmm model.")
+  }
+  if (is.null(mod.r) && !pglmm_constant_baseline(mod)) {
+    return("Supply mod.r for R2_resid with a varying offset.")
+  }
+  NULL
+}
 
 # Keep the link, offset and weights of the full model in the null model.
 # Binomial trial counts already include the weights.
