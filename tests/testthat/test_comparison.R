@@ -28,3 +28,16 @@ test_that("GLS comparisons use the retained rows with na.exclude", {
   expect_equal(R2_pred(m), R2_pred(m, lm(mpg ~ 1, d[-3, ])))
   expect_error(R2_pred(m, lm(mpg ~ 1, d)), "same observations")
 })
+
+test_that("zero weights and empty binomial groups are excluded from all measures", {
+  d <- mtcars
+  d$w <- c(0, rep(1, nrow(d) - 1))
+  d$mpg[1] <- 999
+  expect_equal(R2(lm(mpg ~ wt, d, weights = w)), R2(lm(mpg ~ wt, d[-1, ])))
+  m <- glm(am ~ wt, data = d, weights = w, family = binomial())
+  expect_equal(R2(m), R2(glm(am ~ wt, data = d[-1, ], family = binomial())))
+  d <- lme4::cbpp
+  d$size[1] <- d$incidence[1] <- 0
+  m <- glm(cbind(incidence, size - incidence) ~ period, family = binomial(), data = d)
+  expect_equal(R2(m), R2(update(m, data = d[-1, ])))
+})

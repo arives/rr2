@@ -275,8 +275,7 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
 }
 
 R2_lik.lm <- function(mod = NULL, mod.r = NULL) {
-    X <- model.matrix(mod)
-    n <- dim(X)[1]
+    n <- stats::nobs(mod)
     
     R2_lik <- 1 - exp(-2/n * (logLik(mod)[[1]] - logLik(mod.r)[[1]]))
     return(R2_lik)

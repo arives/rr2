@@ -314,13 +314,23 @@ R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NU
     }
 }
 
-R2_pred.lm <- function(mod, mod.r) {
-  1 - var(as.vector(mod$residuals)) / var(as.vector(mod.r$residuals))
+response_error_var <- function(m) {
+  if (inherits(m, "glm")) {
+    errors <- glm_response(m) - m$fitted.values
+    w <- m$prior.weights
+  } else {
+    errors <- m$residuals
+    w <- m$weights
+  }
+  if (!is.null(w)) errors <- errors[w > 0]
+  var(as.vector(errors))
 }
 
-R2_pred.glm <- function(mod, mod.r) {
-  1 - var(glm_response(mod) - mod$fitted.values) / var(glm_response(mod.r) - mod.r$fitted.values)
+R2_pred.lm <- function(mod, mod.r) {
+  1 - response_error_var(mod) / response_error_var(mod.r)
 }
+
+R2_pred.glm <- R2_pred.lm
 
 R2_pred.lmerMod <- function(mod, mod.r) {
   1 - var(as.vector(na.omit(resid(mod)))) / var(as.vector(na.omit(resid(mod.r))))
@@ -340,7 +350,7 @@ conditional_errors <- function(V, r) {
 
 R2_pred.phylolm <- function(mod, mod.r, phy) {
   error.var <- function(m) {
-    if (inherits(m, "lm")) return(var(as.vector(m$residuals)))
+    if (inherits(m, "lm")) return(response_error_var(m))
     if (!m$model %in% c("lambda", "OUrandomRoot", "OUfixedRoot", "BM", "kappa",
                         "delta", "EB", "trend")) {
       stop("Evolution model not supported yet.")
@@ -356,7 +366,8 @@ R2_pred.phylolm <- function(mod, mod.r, phy) {
 R2_pred.gls <- function(mod, mod.r) {
   error.var <- function(m) {
     r <- as.vector(m$residuals)
-    if (inherits(m, "lm") || is.null(m$modelStruct$corStruct)) return(var(r))
+    if (inherits(m, "lm")) return(response_error_var(m))
+    if (is.null(m$modelStruct$corStruct)) return(var(r))
     V <- nlme::corMatrix(m$modelStruct$corStruct)
     w <- attr(m$modelStruct$varStruct, "weights")
     if (is.list(V)) {
@@ -397,7 +408,7 @@ R2_pred.binaryPGLMM <- function(mod = NULL, mod.r = NULL) {
 R2_pred.pglmm <- function(mod, mod.r, gaussian.pred) {
   error.var <- function(m) {
     if (inherits(m, "glm")) return(var(as.vector(stats::na.omit(resid(m, type = "response")))))
-    if (inherits(m, "lm")) return(var(as.vector(m$residuals)))
+    if (inherits(m, "lm")) return(response_error_var(m))
     if (m$family == "gaussian") {
       mu <- pglmm_predicted_values(m, gaussian.pred = gaussian.pred)[[1]]
     } else if (grepl("^zeroinflated", m$family)) {

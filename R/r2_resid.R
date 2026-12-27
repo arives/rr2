@@ -529,6 +529,10 @@ glm_resid_fraction <- function(mod, sigma2_d) {
     y <- glm_response(mod)
     mu <- as.vector(mod$fitted.values)
     eta <- as.vector(mod$linear.predictors)
+    keep <- mod$prior.weights > 0
+    y <- y[keep]
+    mu <- mu[keep]
+    eta <- eta[keep]
     fam <- family(mod)$family
     link <- family(mod)$link
     s2 <- 0
