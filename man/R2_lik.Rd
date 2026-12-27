@@ -7,34 +7,38 @@
 R2_lik(mod = NULL, mod.r = NULL)
 }
 \arguments{
-\item{mod}{A regression model with one of the following classes: 'lm', 'glm', 
-'lmerMod', 'glmerMod', 'phylolm', 'phyloglm', 'gls', 'pglmm', pglmm_compare' 
-or 'communityPGLMM'.}
+\item{mod}{A model fitted with \code{lm}, \code{glm}, \code{lmer},
+\code{glmer}, \code{phylolm}, \code{phyloglm}, \code{gls},
+\code{pglmm} or \code{pglmm_compare}.}
 
-\item{mod.r}{A reduced model; if not provided, the total R2 will be given by 
-setting 'mod.r' to the model corresponding to 'mod' with the intercept as 
-the only predictor.}
+\item{mod.r}{Optional reduced model fitted to the same response and observations.
+For phyr models, use the same family, link, weights and numbers of trials.}
 }
 \value{
-R2_lik value.
+A numeric likelihood-based R2.
 }
 \description{
 Calculate partial and total R2s for LMM, GLMM, PGLS, and PGLMM using R2_lik, 
 an R2 based on the likelihood of the fitted model.
 }
 \details{
-\code{R2_lik()} is implemented as
+The likelihood-based R2 compares the full and reduced log-likelihoods
+for the same \eqn{n} observations.
+\deqn{R^2 = 1 - \exp[-2(\ell_f - \ell_r)/n]}
+For \code{glmer}, \code{phyloglm} and discrete phyr models, divide this
+value by \eqn{1-\exp(2\ell_r/n)} following Nagelkerke (1991).
+Gaussian, Gamma and beta densities may exceed one, so the correction
+does not apply. For a reduced Gamma GLM, the shape is estimated by
+maximum likelihood.
 
-\deqn{partial R2 = 1 - exp(-2/n * (logLik(mod.f) - logLik(mod.r)))}
+Fit both phyr models with \code{REML = FALSE}. For non-Gaussian models
+use \code{method = "Laplace"} in a version of phyr that provides it.
+PQL uses the likelihood of a working model. \code{R2_lik()} rejects
+PQL, REML and Bayesian phyr fits. \code{\link{R2}} skips this measure
+and computes the others when available.
 
-where 'mod.f' and 'mod.r' are the full and reduced models, respectively. The total 
-R2 is given when 'mod.r' is the model corresponding to mod.f that contains only 
-the intercept. For GLMMs and PGLMMs, \code{R2_lik()} is standardized to have a 
-maximum of one following Nagelkerke (1991). Although you can use R2_lik with 
-models fit with REML, you really shouldn't, because this makes it impossible 
-to compare values when reduced models differ in independent variables (fixed effects).
-
-\code{R2_lik()} is also computed for LMMs and GLMMs in the {MuMIn} package.
+Omit \code{mod.r} to compare against the intercept-only model when
+available. See \code{\link{R2}} for the families requiring a reduced fit.
 }
 \examples{
 library(ape)
@@ -170,7 +174,7 @@ R2_lik(z.f)
 \references{
 Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028
 
-Ives A.R. 2018. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
+Ives A.R. 2019. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
 
 Nagelkerke 1991. A note on a general definition of the coefficient of determination. Biometrika 78:691–692.
 }

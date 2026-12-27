@@ -2,44 +2,34 @@
 #'
 #' Calculate partial and total R2s for LMM, GLMM, PGLS, and PGLMM using R2_pred, an R2 based on the variance of the difference between the observed and predicted values of a fitted model.
 #' 
-#' @param mod A regression model with one of the following classes: 'lm', 'glm', 'lmerMod', 'glmerMod', 'phylolm', 'gls', 'pglmm', pglmm_compare', 'binaryPGLMM', or 'communityPGLMM'.
-#' @param mod.r A reduced model; if not provided, the total R2 will be given by setting 'mod.r' to the model corresponding to 'mod' with the intercept as the only predictor.
-#' @param phy The phylogeny for phylogenetic models (as a 'phylo' object), which must be specified for models of class `phylolm`.
-#' @param gaussian.pred For models of classes `pglmm` and `pglmm_compare` when family = gaussian, which type of prediction to calculate.
+#' @param mod A fitted regression model supported by \code{\link{R2}},
+#'   except \code{phyloglm}.
+#' @inheritParams R2
+#' @param gaussian.pred Prediction method for Gaussian phyr models.
+#'   The default \code{"tip_rm"} predicts each residual from the remaining
+#'   residuals. Use \code{"nearest_node"} for fitted values conditional on
+#'   the estimated random effects, as for \code{lmer}.
+#' @return A numeric prediction R2. A negative value means the full model
+#'   has larger prediction error variance than the reduced model.
 #' @export
 #'
-#' @details  R2_pred works with classes 'lm', 'glm', 'lmerMod', 'glmerMod', 'phylolm', 'phyloglm', 'gls', 'pglmm', 'pglmm_compare', binaryPGLMM', and 'communityPGLMM' (family = gaussian and binomial).
-#' 
-#' \strong{LMM (lmerMod), GLMM (glmerMod), PGLMM (pglmm, pglmm_compare, binaryPGLMM and communityPGLMM):}
-#' 
-#' \deqn{partial R2 = 1 - var(y - y.fitted.f)/var(y - y.fitted.r)}
-#' 
-#' where y are the observed data, and y.fitted.f and y.fitted.r are the fitted (predicted) values from the full and reduced models. For GLMMs and PGLMMs, the values of y.fitted are in the space of the raw data (as opposed to the 'Normal' or 'latent' space). When the reduced model 'mod.r' is not specified, the total R2 is computing using the reduced model with only the intercept.
-#' 
-#' For pglmm and pglmm_compare with gaussian models, the default method for computing predicted values is "nearest_node" to correspond to predicted values in lmer, although the method "tip_rm" can be specified to correspond to the analyses in Ives (2018).
-#' 
-#' Note that the version of \code{binaryPGLMM()} in the package ape is replaced by a version contained within {rr2} that outputs all of the required information for the calculation of R2_resid.
-#' 
-#' \strong{PGLS (phylolm and gls):}
-#' 
-#' For PGLS, the total R2_pred is computed by removing each datum one at a time, predicting its value from the fitted model, repeating this for all data points, and then calculating the variance of the difference between observed and fitted values. The predictions are calculated as
-#' 
-#' \deqn{res.predicted[j] = V[j, -j] solve(V[-j, -j]) res[-j]}
-#' 
-#' where res[-j] is a vector of residuals with datum j removed, V[-j,-j] is the phylogenetic covariance matrix with row and column j removed, and V[j, -j] is row j of covariance matrix V with element j removed. The partial R2_pred is calculated from the total R2_pred from full and reduced models as
-#' 
-#' \deqn{partial R2 = 1 - (1 - R2_pred.f)/(1 - R2_pred.r)}
-#' 
-#' Note that \code{phylolm()} can have difficulties in finding solutions when there is no phylogenetic signal; when the estimate indicates no phylogenetic signal, you should refit the model with the corresponding LM.
-#' 
-#' \strong{LM (lm) and GLM (glm):} 
-#' 
-#' For compatibility and generating reduced models, rr2 will compute R2_pred for LM and GLM that correspond to LMM/PGLS and GLMM/PGLMM.
-#' 
+#' @details For full and reduced predictions on the response scale,
+#' \deqn{R^2_{pred} = 1 - var(y - \hat y_f)/var(y - \hat y_r).}
+#' With a constant intercept-only prediction the denominator is \eqn{var(y)}.
+#' For grouped binomial data, compare proportions with fitted probabilities.
+#' For zero-inflated phyr models the predicted mean includes the probability
+#' of an extra zero. Non-Gaussian phyr models use fitted means.
+#'
+#' For \code{phylolm}, \code{gls} and Gaussian phyr models with
+#' \code{gaussian.pred = "tip_rm"}, each residual is predicted conditionally
+#' on the others using the fitted covariance matrix. The parameters are
+#' estimated from the full data. Use independent validation to assess
+#' prediction for new sites or species.
+#'
 #' @author Anthony R. Ives
 #' @references Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028
 #' 
-#' Ives A.R. 2018. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
+#' Ives A.R. 2019. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
 #' @seealso MuMIn, lme4, ape, phylolm, pez
 #' 
 #' @examples 

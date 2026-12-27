@@ -37,10 +37,10 @@ partialR2 <- function(mod, mod.r) {
 #' Get adjusted partial R2 by comparing a model and its reduced model.
 #'
 #' @param mod A linear regression model.
-#' @param df.f Degree of freedom of the \code{mod}.
+#' @param df.f Residual degrees of freedom of \code{mod}.
 #' @param mod.r A reduced model based on \code{mod}.
-#' @param df.r Degree of freedom of the reduced \code{mod.r}.
-#' @return A list of both R2 and adjusted R2 , the latter is not necessary to be between 0 and 1.
+#' @param df.r Residual degrees of freedom of reduced \code{mod.r}.
+#' @return A list with R2 and adjusted R2. The adjusted value can be negative.
 #' @export
 partialR2adj <- function(mod, df.f = stats::df.residual(mod),
                          mod.r, df.r = stats::df.residual(mod.r)) {

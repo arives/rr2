@@ -3,60 +3,54 @@
 #' Calculate partial and total R2s for LMM, GLMM, PGLS, and PGLMM using R2_resid, an extension of ordinary least-squares (OLS) R2s. For LMMs and GLMMs, R2_resid is related to the method proposed by Nakagawa and Schielzeth (2013).
 #' 
 
-#' @param mod A regression model with one of the following classes: 'lm', 'glm', 'lmerMod', 'glmerMod', 'phylolm', 'gls', 'pglmm_compare' or 'binaryPGLMM'. For 'glmerMod', only family = c('binomial', 'poisson') are supported.
-#' @param mod.r A reduced model; if not provided, the total R2 will be given by setting 'mod.r' to the model corresponding to 'mod' with the intercept as the only predictor.
+#' @param mod A model fitted with \code{lm}, \code{glm}, \code{lmer},
+#'   \code{glmer}, \code{phylolm}, phylogenetic \code{gls},
+#'   \code{pglmm}, \code{pglmm_compare} or \code{rr2::binaryPGLMM}.
+#'   GLMs and \code{glmer} models must use the binomial or Poisson family.
+#' @inheritParams R2
 #' @param sigma2_d Distribution-specific variance \eqn{\sigma^2_d}{sigma2d} (see Details). For binomial GLMs, GLMMs and PGLMMs with logit link functions, options are c('s2w', 'NS', 'rNS'). For binomial GLMs, GLMMs and PGLMMs with probit link functions, options are c('s2w', 'NS'). Other families use 's2w'.
-#' @param phy The phylogeny for phylogenetic models (as a 'phylo' object), which must be specified for models of class `phylolm`.
-#' 
-#' @details  R2_resid works with classes 'lm', 'glm', 'lmerMod', 'glmerMod', 'phylolm', 'pglmm_compare', and 'binaryPGLMM'.
-#' 
-#' \strong{LMM (lmerMod):}
-#' 
-#' \deqn{partial R^2 = 1 - \sigma^2_{e.f}/\sigma^2_{e.r}}{partial R2 = 1 - σ2e.f/σ2e.r}
-#'    
-#' \deqn{total R^2 = 1 - \sigma^2_{e.f}/var(y)}{total R2 = 1 - σ2e.f/var(y)}
-#'    
-#' where \eqn{\sigma^2_{e.f}}{σ2e.f} and \eqn{\sigma^2_{e.r}}{σ2e.r} are the estimated residual variances from the full and reduced LMM, and var(y) is the total variance of the response (dependent) variable.
-#' 
-#' \strong{GLMM (glmerMod):} 
-#' 
-#' \deqn{total R^2 = 1 - \sigma^2_d/(\sigma^2_x + \sigma^2_b + \sigma^2_d)}{total R2 = 1 - σ2d/(σ2x + σ2b + σ2d)}
-#'    
-#' where \eqn{\sigma^2_x}{σ2x} and \eqn{\sigma^2_b}{σ2b} are the estimated variances associated with the fixed and random effects. \eqn{\sigma^2_d}{σ2d} is a term that scales the implied 'residual variance' of the GLMM (see Ives 2018, Appendix 1). The default used for \eqn{\sigma^2_d}{σ2d} is \eqn{\sigma^2_w}{σ2w} which is computed from the iterative weights of the GLMM. Specifically,
-#' 
-#' \deqn{\sigma_{w}^{2}=var(g'(\mu)*(y-\mu))}{σ2w = var(g'(μ) * (y – μ))}
-#' 
-#' where g'() is the derivative of the link function, and \eqn{(y-\mu)}{(y – μ)} is the difference between the data y and their predicted values \eqn{\mu}{μ}. This is the default option specified by sigma2_d = 's2w'. For binomial models with a logit link function, sigma2_d = 'NS' gives the scaling \eqn{\sigma^2_d =  \pi^2/3}{σ2d =  π^2/3} from Nakagawa and Schielzeth (2013), and sigma2_d = 'rNS' gives \eqn{\sigma^2_d = 0.8768809 * \pi^2/3}{σ2d = 0.8768809 * π^2/3} which is a "corrected" version of 'NS' (see Ives 2018, Appendix 1). For binomial models with a probit link function, sigma2_d = 'NS' gives the scaling \eqn{\sigma^2_d = 1}{σ2d = 1}. In general, option sigma2_d = 's2w' will give values lower than sigma2_d = 'NS' and 'rNS', but the values will be closer to \code{R2_lik()} and \code{R2_pred()}. For other forms of sigma2_d from Nakagawa and Schielzeth (2013) and Nakagawa et al. (2017), see the MuMIn package.
-#' 
-#' Partial R2s are given by the standard formula
-#' 
-#' \deqn{partial R^2 = 1 - (1 - R^2_{.f})/(1 - R^2_{.r})}{partial R2 = 1 - (1 - R2.f)/(1 - R2.r)}
-#' 
-#' where R2.f and R2.r are the total R2s for full and reduced models, respectively.
-#' 
-#' \strong{PGLS (phylolm, pglmm_compare):} 
-#' 
-#' \deqn{partial R^2 = 1 - c.f * \sigma^2_{.f}/(c.r * \sigma^2_{.r})}{partial R2 = 1 - c.f * σ2.f/(c.r * σ2.r)}
-#' 
-#' where \eqn{\sigma^2_{.f}}{σ2.f} and \eqn{\sigma^2_{.r}}{σ2.r} are the variances estimated for the PGLS full and reduced models, and c.f and c.r are the scaling values for full and reduce models that equal the total sum of phylogenetic branch length estimates. Note that the phylogeny needs to be specified in R2_resid.
-#' 
-#' \code{phylolm()} can have difficulties in finding solutions when there is no phylogenetic signal;
-#' when the estimate indicates no phylogenetic signal, you should refit the model with the corresponding LM.
-#' 
-#' \strong{PGLMM (pglmm_compare, binaryPGLMM):} 
-#' 
-#' The R2_resid for PGLMMs is computed in the same way as the GLMM (glmer), with options sigma_d = c('s2w', 'NS', 'rNS'). The estimated variance of the random effect associated with the phylogeny, \eqn{\sigma^2_b}{σ2b}, is multiplied by the diagonal elements of the phylogenetic covariance matrix. For binary models, this covariance matrix should be standardized so that all diagonal elements are the same (a contemporaneous or ultrametric phylogenetic tree) (Ives and Garland 2014). In case this is not done, however, the code takes the geometric average of the diagonal elements.
-#' 
-#' Note that the version of \code{binaryPGLMM()} in the package ape is replaced by a version contained within {rr2} that outputs all of the required information for the calculation of \code{R2_resid()}
-#' 
-#' \strong{LM (lm) and GLM (glm):} 
-#' 
-#' For compatibility and generating reduced models, rr2 will compute \code{R2_resid()} for LM and GLM that correspond to LMM/PGLS and GLMM/PGLMM.
-#' 
-#' @return R2_resid value.
-#' @importFrom lme4 VarCorr
-#' @seealso MuMIn, lme4, ape, phylolm, pez
+#' @return A numeric residual R2.
 #' @export
+#'
+#' @details For a measure of residual variation \eqn{S}, the partial R2 is
+#' \deqn{R^2_{resid} = 1 - S_f / S_r,}
+#' where the subscripts denote the full and reduced models. Omit
+#' \code{mod.r} to compare with an intercept-only model.
+#'
+#' \strong{Gaussian mixed models.} For \code{lmer} and community
+#' \code{pglmm} models, \eqn{S} is the residual variance. For a reduced
+#' \code{lm} it is the residual sum of squares divided by the sample size.
+#' Use maximum likelihood when the fixed effects differ.
+#'
+#' \strong{Phylogenetic regression.} For \code{phylolm} and phylogenetic
+#' \code{gls}, scale the variance by the total branch length of the
+#' transformed tree divided by its number of tips. Gaussian
+#' \code{pglmm_compare} models add the scaled phylogenetic variance to the
+#' independent residual variance. Only \code{phylolm} needs \code{phy}.
+#'
+#' \strong{Generalized mixed models.} For GLMs, GLMMs and non-Gaussian
+#' PGLMMs use the fraction
+#' \deqn{S = \sigma_d^2 / (\sigma_x^2 + \sigma_b^2 + \sigma_d^2).}
+#' Here \eqn{\sigma_x^2} is the variance of the fixed linear predictor,
+#' including any offset, and \eqn{\sigma_b^2} is the random-effect variance.
+#' For \code{glmer} use the mean diagonal of \eqn{ZGZ^T}. For community
+#' \code{pglmm} models, each variance is multiplied by the mean diagonal of
+#' its standardized covariance matrix and, for slopes, the mean squared
+#' covariate. Include the cross term for correlated intercepts and slopes.
+#' This average-level convention can differ from averaging over observations
+#' when diagonal entries vary and groups are unbalanced. For non-Gaussian
+#' \code{pglmm_compare} and \code{binaryPGLMM} models use the geometric
+#' mean of the phylogenetic diagonal. Observation-level variance is added
+#' separately.
+#'
+#' The default \code{"s2w"} uses the variance of working residuals,
+#' \eqn{g'(\mu)(y-\mu)}, where \eqn{g} is the link function. For grouped
+#' binomial data, \eqn{y} is a proportion. For a logit link, \code{"NS"}
+#' uses \eqn{\pi^2/3} and \code{"rNS"} uses \eqn{0.8768809\pi^2/3}.
+#' For probit, \code{"NS"} uses one. Use \code{"s2w"} for complementary
+#' log-log links and for Poisson, negative binomial and Gamma phyr fits.
+#' See \code{\link{R2}} for limitations by family.
+#'
 #' @examples 
 #' library(ape)
 #' library(phylolm)
@@ -107,6 +101,11 @@
 #' R2_resid(z.f, z.v)
 #' R2_resid(z.f)
 #' 
+#' # The partial contribution of x1 in a Gaussian community model
+#' m <- pglmm(y.lmm ~ x1 + x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
+#' m.r <- pglmm(y.lmm ~ x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
+#' R2_resid(m, m.r)
+#'
 #' # PGLS with a single fixed effect ----
 #' n <- 100
 #' d <- data.frame(x = array(0, dim = n), y = 0)
@@ -208,7 +207,7 @@
 #' @author Anthony R. Ives
 #' @references Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028
 #' 
-#' Ives A.R. 2018. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
+#' Ives A.R. 2019. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
 #' 
 #' Ives A. R., Garland T., Jr. 2014. Phylogenetic regression for binary dependent variables. In: Garamszegi LZ editor. Modern Phylogenetic Comparative Methods and Their Application in Evolutionary Biology. Berlin Heidelberg, Springer-Verlag, p. 231-261.
 #' 

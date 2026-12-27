@@ -19,30 +19,46 @@
 #' The rr2 package provides methods to calculate R2 for models with correlated errors, 
 #' including Phylogenetic GLS, Phylogenetic Logistic Regression, LMMs, GLMM, and PGLMM.
 #'  
-#' @docType package
 #' @name rr2
-#' @aliases rr2-package
-NULL
+"_PACKAGE"
 
 #' Calculate R2_lik, R2_resid, and R2_pred
 #'
-#' This is a wrapper for calculating three R2s -- R2_lik, R2_resid, and R2_pred -- for LMMs and GLMMs, and phylogenetic LMMs (PLMMs) and GLMMs (PGLMMs). Note that the individual functions \code{R2_lik()}, \code{R2_resid()}, and \code{R2_pred()} can be called separately. This is preferrable if you are only interested in one R2; for example, for \code{phylolm()} called from `R2` you need to specify 'phy' (phylo object for the phylogeny), while \code{R2_lik()} does not require this.
-#' 
-#' Details about the methods are provided under the separate functions for \code{R2_lik()}, \code{R2_resid()}, and \code{R2_pred()}. There are also many worked examples. 
-#'   
-#' @param mod A regression model with one of the following classes: 'lm', 'glm', lmerMod', glmerMod', 'phylolm', 'gls', 'pglmm', 'pglmm_compare', binaryPGLMM', or 'communityPGLMM'.
-#' @param mod.r A reduced model; if not provided, the total R2 will be given by setting 'mod.r' to the model corresponding to 'mod' with the intercept as the only predictor.
-#' @param phy The phylogeny for phylogenetic models (as a 'phylo' object), which is not required to be specified for \code{R2_lik()} or non-phylogenetic models.
+#' Calculate the available measures of fit for a full model and an optional
+#' reduced model. See \code{\link{R2_lik}}, \code{\link{R2_resid}} and
+#' \code{\link{R2_pred}} for the definitions.
+#'
+#' @details Omit \code{mod.r} for total R2. To measure the partial contribution
+#' of a predictor or random effect, refit the model without that term on the
+#' same observations. Each partial R2 depends on its reduced model. The partial
+#' values need not add up to the total and can be negative.
+#'
+#' For \code{phyr::pglmm()} and \code{phyr::pglmm_compare()}, the default
+#' comparison uses an intercept, the original offset, weights and link, and
+#' no random effects. Gaussian, binomial, Poisson, negative binomial and Gamma
+#' models have all three measures when fitted by maximum likelihood.
+#' \code{R2()} omits unavailable measures with a message. For beta, beta-binomial,
+#' zero-inflated and known sampling variance models, supply a reduced model
+#' for likelihood comparisons. Prediction R2 can use a constant baseline when
+#' there is no offset. Residual R2 is unavailable for these models.
+#'
+#' @param mod A fitted \code{lm}, \code{glm}, \code{lmerMod}, \code{glmerMod},
+#'   \code{phylolm}, \code{phyloglm}, \code{gls}, \code{binaryPGLMM},
+#'   \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.
+#' @param mod.r Optional reduced model fitted to the same response and observations.
+#'   For phyr models, use the same family, link, weights and numbers of trials.
+#' @param phy Phylogeny of class \code{phylo}, required for prediction and
+#'   residual R2 of \code{phylolm} models.
 #' @param sigma2_d Distribution-specific variance \eqn{\sigma^2_d}{sigma2d} (see Details) used in \code{R2_resid()}. For binomial GLMs, GLMMs and PGLMMs with logit link functions, options are c('s2w', 'NS', 'rNS'). For binomial GLMs, GLMMs and PGLMMs with probit link functions, options are c('s2w', 'NS'). Other families use 's2w'.
 #' @param lik Whether to calculate R2_lik; default is TRUE.
 #' @param resid Whether to calculate R2_resid; default is TRUE.
 #' @param pred Whether to calculate R2_pred; default is TRUE.
 #' @param ... Additional arguments for `R2_pred()`. `gaussian.pred = "tip_rm"` or `gaussian.pred = "nearest_node"`.
-#' @return A vector, with all three R2s by default.
+#' @return A named numeric vector of the available R2s requested.
 #' @author Daijiang Li and Anthony R. Ives
 #' @references Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028
 #' 
-#' Ives A.R. 2018. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
+#' Ives A.R. 2019. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
 #' @seealso MuMIn, lme4, ape, phylolm, phyr, pez
 #' @export
 #' @examples 
@@ -151,7 +167,6 @@ NULL
 #' R2(z.f, phy = phy)
 #' 
 #' # These data can also be fit with pglmm_compare in {phyr}
-#' # Note that pglmm_compare will be renamed to pglmm_compare in the next version
 #' z.f <- pglmm_compare(y ~ x, data = d, phy = phy, REML=FALSE)
 #' z.x <- pglmm_compare(y ~ 1, data = d, phy = phy, REML=FALSE)
 #' z.v <- glm(y ~ x, data = d)

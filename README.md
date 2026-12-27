@@ -10,15 +10,21 @@ downloads](https://cranlogs.r-pkg.org/badges/grand-total/rr2?color=green)](https
 
 # Goal
 
-This package provides three R<sup>2</sup>s for statistical models with
-correlated errors including classes: ‘lmerMod’ (LMM), ‘glmerMod’ (GLMM),
-‘phylolm’ (Phylogenetic GLS), and ‘binaryPGLMM/phyloglm/communityPGLMM’
-(Phylogenetic Logistic Regression). Detailed technical descriptions can
-be found in [Ives 2018](https://doi.org/10.1093/sysbio/syy060).
+The **rr2** package measures how much a regression model or one of its
+components contributes to fit when observations are correlated. The
+three measures in [Ives (2019)](https://doi.org/10.1093/sysbio/syy060)
+answer different questions.
+
+| Function     | Question                                                  |
+|--------------|-----------------------------------------------------------|
+| `R2_lik()`   | How much does the likelihood improve?                     |
+| `R2_resid()` | How much does residual variation decrease?                |
+| `R2_pred()`  | How much does the variance of prediction errors decrease? |
 
 # Installation
 
-This package can be installed with:
+Install the released package from CRAN or the development version from
+GitHub.
 
 ``` r
 install.packages("rr2")
@@ -28,69 +34,117 @@ install.packages("rr2")
 devtools::install_github("arives/rr2")
 ```
 
-# Package structure
+# Comparing models
 
-This package has three main functions: `R2.resid()`, `R2.lik()`, and
-`R2.pred()`. You can use them individually in the form of, e.g.,
-`R2.resid(mod, mod.r)` where `mod` is the full model and `mod.r` is the
-reduced model for partial R2s. If you do not include the reduced model
-`mod.r`, then the appropriate model with just the intercept is used to
-give the total R<sup>2</sup>. When using `R2.resid` and `R2.pred` with
-PGLS, you need to include the phylo object containing a phylogenetic
-tree, e.g., `R2.resid(mod, mod.r, phy = phy)`.
+Use `R2(full)` to compare a model with its intercept-only baseline. For
+a partial R², remove a term or group of terms, refit on the same rows,
+then call `R2(full, reduced)`. Each partial R² depends on what remains
+in the reduced model. The values can be negative and need not add up to
+the total.
 
-You can calculate all three R<sup>2</sup>s at the same time with
-`R2(mod, mod.r)`. You can also specify which R<sup>2</sup>(s) to
-calculate within this function by turning off unwanted methods, e.g.,
-`R2(mod, mod.r, resid = FALSE)` or `R2(mod, mod.r, pred = FALSE)`.
+Use a single function such as `R2_pred(full, reduced)`, or select
+measures with `R2(full, reduced, lik = FALSE)`. For `phylolm`, supply
+the phylogeny as `phy` for residual and prediction R².
 
-This package also has some helper functions such as `inv.logit()`,
-`partialR2()`, and `partialR2adj()`.
+| Model | Likelihood | Residual | Prediction |
+|----|----|----|----|
+| `lm`, `lmer`, `phylolm` | Yes | Yes | Yes |
+| `glm`, `glmer` | Yes | Binomial and Poisson | Yes |
+| `gls` | Yes | Phylogenetic | Yes |
+| `rr2::binaryPGLMM` | No | Yes | Yes |
+| `phyloglm` | Yes | No | No |
+| `phyr::pglmm`, `phyr::pglmm_compare` | ML | See below | Yes |
 
-| Models                           | Available.R2s             |
-|:---------------------------------|:--------------------------|
-| LM                               | partialR2, partialR2adj   |
-| LM                               | R2.pred, R2.resid, R2.lik |
-| GLM                              | R2.pred, R2.resid, R2.lik |
-| LMM: lmerMod                     | R2.pred, R2.resid, R2.lik |
-| GLMM: glmerMod                   | R2.pred, R2.resid, R2.lik |
-| PGLS: phylolm                    | R2.pred, R2.resid, R2.lik |
-| PGLMM: binaryPGLMM               | R2.pred, R2.resid, ——-    |
-| PGLMM: phyloglm                  | ——-, ——–, R2.lik          |
-| PGLMM: communityPGLMM (gaussian) | R2.pred, ——–, R2.lik      |
-| PGLMM: communityPGLMM (binomial) | R2.pred, ——–, ——-         |
+## Community models with phyr
 
-# Usage: calculating R<sup>2</sup>s for regression models
+Here the partial R² measures the contribution of temperature while
+retaining species and site intercepts. Dropping the site intercept
+instead asks how much site differences contribute given temperature and
+species.
+
+``` r
+library(rr2)
+set.seed(42)
+dat <- expand.grid(sp = factor(1:12), site = factor(1:10))
+dat$temp <- rnorm(10)[dat$site]
+dat$y <- 0.8 * dat$temp + rnorm(12)[dat$sp] + rnorm(10)[dat$site] + rnorm(nrow(dat))
+full <- phyr::pglmm(y ~ temp + (1 | sp) + (1 | site), dat, REML = FALSE)
+no.temp <- phyr::pglmm(y ~ (1 | sp) + (1 | site), dat, REML = FALSE)
+no.site <- phyr::pglmm(y ~ temp + (1 | sp), dat, REML = FALSE)
+
+R2(full)
+```
+
+    ##    R2_lik  R2_resid   R2_pred
+    ## 0.6945324 0.8258288 0.7907848
+
+``` r
+R2(full, no.temp)
+```
+
+    ##        R2_lik      R2_resid       R2_pred
+    ##  2.435898e-02 -2.433591e-05  1.444254e-03
+
+``` r
+R2(full, no.site)
+```
+
+    ##    R2_lik  R2_resid   R2_pred
+    ## 0.4279310 0.5778202 0.5397447
+
+Temperature varies only among sites in this example. The site intercepts can
+absorb much of that variation when temperature is removed. This explains why
+the partial residual R² for temperature is close to zero.
+
+- Use `REML = FALSE` and, for non-Gaussian likelihood comparisons, a
+  phyr version that supports `method = "Laplace"`. `R2()` skips
+  likelihood R² for REML, PQL and Bayesian fits. `R2_lik()` reports an
+  error for these fits.
+- Gaussian, binomial, Poisson, negative binomial and Gamma models
+  support residual R². The default reduced model retains the offset,
+  weights, binomial trial counts and link. Use the same observations in
+  both fits.
+- For beta, beta-binomial, zero-inflated or known sampling variance
+  models, supply a reduced model for likelihood R². Prediction R² can
+  use a constant baseline without an offset. Residual R² is unavailable
+  for these fits.
+- Gaussian predictions default to `gaussian.pred = "tip_rm"`, predicting
+  each residual from the others. For fitted values conditional on random
+  effects use `gaussian.pred = "nearest_node"`. Non-Gaussian models use
+  fitted response means. Assess generalization to new sites or species
+  with independent validation.
+
+# Other regression models
 
 First, let’s simulate data that will be used to fit various models.
 
 ``` r
-# data 
+# data
 set.seed(123)
 p1 <- 10; nsample <- 10; n <- p1 * nsample
-d <- data.frame(x1 = rnorm(n = n), 
-                x2 = rnorm(n = n), 
-                u1 = rep(1:p1, each = nsample), 
+d <- data.frame(x1 = rnorm(n = n),
+                x2 = rnorm(n = n),
+                u1 = rep(1:p1, each = nsample),
                 u2 = rep(1:p1, times = nsample))
 d$u1 <- as.factor(d$u1); d$u2 <- as.factor(d$u2)
 
 # LMM: y with random intercept
 b1 <- 1; b2 <- -1; sd1 <- 1.5
-d$y_re_intercept <- b1 * d$x1 + b2 * d$x2 + 
+d$y_re_intercept <- b1 * d$x1 + b2 * d$x2 +
   rep(rnorm(n = p1, sd = sd1), each = nsample) +  # random intercept u1
   rep(rnorm(n = p1, sd = sd1), times = nsample) + # random intercept u2
   rnorm(n = n)
 
 # LMM: y with random slope
 b1 <- 0; sd1 <- 1; sd.x1 <- 2
-d$y_re_slope <- b1 * d$x1 + 
+d$y_re_slope <- b1 * d$x1 +
   rep(rnorm(n = p1, sd = sd1), each = nsample) + # random intercept u1
   d$x1 * rep(rnorm(n = p1, sd = sd.x1), times = nsample) + # random slope u1
   rnorm(n = n)
 
 # GLMM
 b1 <- 1; sd1 <- 1.5
-prob <- rr2::inv.logit(b1 * d$x1 + rep(rnorm(n = p1, sd = sd1), each = nsample)) 
+prob <- rr2::inv.logit(b1 * d$x1 + rep(rnorm(n = p1, sd = sd1), each = nsample))
 # random intercept u1
 d$y_binary <- rbinom(n = n, size = 1, prob = prob)
 
@@ -102,7 +156,7 @@ x_trait <- ape::rTraitCont(phy.x, model = "BM", sigma = 1)
 e <- signal^0.5 * ape::rTraitCont(phy, model = "BM", sigma = 1) + (1-signal)^0.5 * rnorm(n=n)
 d$x_trait <- x_trait[match(names(e), names(x_trait))]
 d$y_pgls <- b1 * x_trait + e
-rownames(d) <- phy$tip.label    
+rownames(d) <- phy$tip.label
 
 # Phylogenetic Logistic Regression
 b1 <- 1.5; signal <- 2
@@ -128,7 +182,7 @@ head(d)
     ## t82  3.744752            0
     ## t18  1.100467            1
 
-Then, let’s fit some models and calculate their R<sup>2</sup>s.
+Then, let’s fit some models and calculate their R² values.
 
 ## LM
 
@@ -141,7 +195,7 @@ z.0.lm <- lm(y_re_intercept ~ 1, data = d)
 R2(mod = z.f.lm, mod.r = z.x.lm)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.2473776 0.2473776 0.2473776
 
 ``` r
@@ -156,43 +210,43 @@ partialR2adj(mod = z.f.lm, mod.r = z.x.lm)
 
     ## $R2
     ## [1] 0.2473776
-    ## 
+    ##
     ## $R2.adj
-    ## [1] 0.4982517
+    ## [1] 0.2396186
 
 ## LMM
 
 ``` r
-z.f.lmm <- lme4::lmer(y_re_intercept ~ x1 + x2 + (1 | u1) + (1 | u2), data = d, REML = F)
-z.x.lmm <- lme4::lmer(y_re_intercept ~ x1 + (1 | u1) + (1 | u2), data = d, REML = F)
-z.v.lmm <- lme4::lmer(y_re_intercept ~ 1 + (1 | u2), data = d, REML = F)
+z.f.lmm <- lme4::lmer(y_re_intercept ~ x1 + x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
+z.x.lmm <- lme4::lmer(y_re_intercept ~ x1 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
+z.v.lmm <- lme4::lmer(y_re_intercept ~ 1 + (1 | u2), data = d, REML = FALSE)
 z.0.lmm <- lm(y_re_intercept ~ 1, data = d)
 
 R2(mod = z.f.lmm, mod.r = z.x.lmm)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.5356524 0.6036312 0.6087728
 
 ``` r
 R2(mod = z.f.lmm, mod.r = z.v.lmm)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.7441745 0.8373348 0.8559029
 
 ``` r
 R2(mod = z.f.lmm, mod.r = z.0.lmm)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.7762978 0.8767789 0.8991618
 
 ``` r
 R2(mod = z.f.lmm) # if omit mod.r, default will be the simplest model, such as z.0.lmm here.
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.7762978 0.8767789 0.8991618
 
 ## GLMM
@@ -205,41 +259,41 @@ z.v.glmm <- glm(y_binary ~ x1, data = d, family = "binomial")
 R2(mod = z.f.glmm, mod.r = z.x.glmm)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
-    ## 0.1170588 0.1413693 0.1373521
+    ##    R2_lik  R2_resid   R2_pred
+    ## 0.1170676 0.1416019 0.1374350
 
 ``` r
 R2(mod = z.f.glmm, mod.r = z.v.glmm)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
-    ## 0.1990563 0.3404476 0.3545240
+    ##    R2_lik  R2_resid   R2_pred
+    ## 0.1990645 0.3406919 0.3545960
 
 ``` r
 R2(mod = z.f.glmm)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
-    ## 0.2406380 0.3659939 0.3792381
+    ##    R2_lik  R2_resid   R2_pred
+    ## 0.2406458 0.3662288 0.3793074
 
 ``` r
-# specify sigma2_d for R2.resid()
-R2.resid(mod = z.f.glmm, mod.r = z.v.glmm, sigma2_d = "s2w")
+# specify sigma2_d for R2_resid()
+R2_resid(mod = z.f.glmm, mod.r = z.v.glmm, sigma2_d = "s2w")
 ```
 
-    ## [1] 0.3404476
+    ## [1] 0.3406919
 
 ``` r
-R2.resid(mod = z.f.glmm, mod.r = z.v.glmm, sigma2_d = "NS") 
+R2_resid(mod = z.f.glmm, mod.r = z.v.glmm, sigma2_d = "NS")
 ```
 
-    ## [1] 0.4246935
+    ## [1] 0.4253476
 
 ``` r
-R2.resid(mod = z.f.glmm, mod.r = z.v.glmm, sigma2_d = "rNS")
+R2_resid(mod = z.f.glmm, mod.r = z.v.glmm, sigma2_d = "rNS")
 ```
 
-    ## [1] 0.4553596
+    ## [1] 0.4560235
 
 ## PGLS
 
@@ -247,104 +301,91 @@ R2.resid(mod = z.f.glmm, mod.r = z.v.glmm, sigma2_d = "rNS")
 z.f.pgls <- phylolm::phylolm(y_pgls ~ x_trait, phy = phy, data = d, model = "lambda")
 z.v.lm <- lm(y_pgls ~ x_trait, data = d)
 
-# phy is needed for phylogenetic models' R2.resid and R2.pred
+# phy is needed for phylogenetic models' R2_resid and R2_pred
 R2(mod = z.f.pgls, mod.r = z.v.lm, phy = phy)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.3826794 0.4854626 0.4599149
 
 ``` r
 R2(mod = z.f.pgls, phy = phy)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.8825674 0.9021198 0.8972599
 
 ``` r
 # This also works for models fit with nlme::gls()
-z.f.gls <- nlme::gls(y_pgls ~ x_trait, data = d, correlation = ape::corPagel(1, phy), method = "ML")
-```
-
-    ## Warning in Initialize.corPhyl(X[[i]], ...): No covariate specified, species
-    ## will be taken as ordered in the data frame. To avoid this message, specify a
-    ## covariate containing the species names with the 'form' argument.
-
-``` r
-z.x.gls <- nlme::gls(y_pgls ~ 1, data = d, correlation = ape::corPagel(1, phy), method = "ML")
-```
-
-    ## Warning in Initialize.corPhyl(X[[i]], ...): No covariate specified, species
-    ## will be taken as ordered in the data frame. To avoid this message, specify a
-    ## covariate containing the species names with the 'form' argument.
-
-``` r
+d$species <- rownames(d)
+z.f.gls <- nlme::gls(y_pgls ~ x_trait, data = d, correlation = ape::corPagel(1, phy, form = ~ species), method = "ML")
+z.x.gls <- nlme::gls(y_pgls ~ 1, data = d, correlation = ape::corPagel(1, phy, form = ~ species), method = "ML")
 R2(mod = z.f.gls, mod.r = z.v.lm)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.3826794 0.4854591 0.4599150
 
 ``` r
 R2(mod = z.f.gls)
 ```
 
-    ##    R2_lik  R2_resid   R2_pred 
+    ##    R2_lik  R2_resid   R2_pred
     ## 0.8825674 0.9021191 0.8972599
 
 ## Phylogenetic Logistic Regression
 
-*Note*: we modified `ape::binaryPGLMM` to return necessary components
-for `rr2::R2()`.
+We modified `ape::binaryPGLMM` to return necessary components for
+`rr2::R2()`.
 
 ``` r
 z.f.plog <- rr2::binaryPGLMM(y_phy_binary ~ x1, data = d, phy = phy)
 z.x.plog <- rr2::binaryPGLMM(y_phy_binary ~ 1, data = d, phy = phy)
 z.v.plog <- glm(y_phy_binary ~ x1, data = d, family = "binomial")
 
-# R2.lik can't be used with binaryPGLMM because it is not a ML method
+# R2_lik can't be used with binaryPGLMM because it is not a ML method
 R2(mod = z.f.plog, mod.r = z.x.plog)
 ```
 
-    ## Models of class binaryPGLMM do not have R2.lik method.
+    ## Models of class binaryPGLMM do not have a R2_lik method.
 
-    ##   R2_resid    R2_pred 
-    ## 0.06547002 0.16402212
+    ##   R2_resid    R2_pred
+    ## 0.07260805 0.16402212
 
 ``` r
 R2(mod = z.f.plog)
 ```
 
-    ## Models of class binaryPGLMM do not have R2.lik method.
+    ## Models of class binaryPGLMM do not have a R2_lik method.
 
-    ##  R2_resid   R2_pred 
-    ## 0.4538734 0.4831391
+    ##  R2_resid   R2_pred
+    ## 0.3659016 0.4831391
 
 ``` r
 z.f.plog2 <- phylolm::phyloglm(y_phy_binary ~ x1, data = d, start.alpha = 1, phy = phy)
-z.x.plog2 <- phylolm::phyloglm(y_phy_binary ~ 1, data = d, phy = phy, 
+z.x.plog2 <- phylolm::phyloglm(y_phy_binary ~ 1, data = d, phy = phy,
                                start.alpha = min(20, z.f.plog2$alpha))
 z.v.plog2 <- glm(y_phy_binary ~ x1, data = d, family = "binomial")
 
-# R2.resid and R2.pred do not apply for phyloglm
-R2(z.f.plog2, z.x.plog2) 
+# R2_resid and R2_pred do not apply for phyloglm
+R2(z.f.plog2, z.x.plog2)
 ```
 
-    ## Models of class phyloglm only have R2.lik method.
+    ## Models of class phyloglm only have a R2_lik method.
 
-    ##    R2_lik 
+    ##    R2_lik
     ## 0.2596424
 
 ``` r
 # alternate
-R2.lik(z.f.plog2, z.x.plog2)
+R2_lik(z.f.plog2, z.x.plog2)
 ```
 
     ## [1] 0.2596424
 
 # Contributions of predictors
 
-We can use `rr2::R2()` to calculate partial R<sup>2</sup>s and compare
+We can use `rr2::R2()` to calculate partial R² values and compare
 contributions of different predictors. Here is an example using
 `phylolm::phyloglm()`. The same comparisons can be also applied to other
 types of models.
@@ -357,9 +398,9 @@ z.r2 <- phylolm::phyloglm(y_phy_binary ~ x2, data = d, start.alpha = 1, phy = ph
 R2(z.f)
 ```
 
-    ## Models of class phyloglm only have R2.lik method.
+    ## Models of class phyloglm only have a R2_lik method.
 
-    ##    R2_lik 
+    ##    R2_lik
     ## 0.2914438
 
 ``` r
@@ -367,9 +408,9 @@ R2(z.f)
 R2(z.f, z.r2)
 ```
 
-    ## Models of class phyloglm only have R2.lik method.
+    ## Models of class phyloglm only have a R2_lik method.
 
-    ##    R2_lik 
+    ##    R2_lik
     ## 0.2390317
 
 ``` r
@@ -377,15 +418,15 @@ R2(z.f, z.r2)
 R2(z.f, z.r1)
 ```
 
-    ## Models of class phyloglm only have R2.lik method.
+    ## Models of class phyloglm only have a R2_lik method.
 
-    ##     R2_lik 
+    ##     R2_lik
     ## 0.01310165
 
 It is also possible to estimate the “contribution” of correlation
-structrues in the model. For the above example, we can replace the
-phylogeny with a star phylogeny and then compare the R<sup>2</sup>s of
-the two models.
+structures in the model. For the above example, we can replace the
+phylogeny with a star phylogeny and then compare the R² values of the
+two models.
 
 ``` r
 # see the first chunk R code for the build of phy.x, a star phylogeny
@@ -393,22 +434,21 @@ z.r3 <- phylolm::phyloglm(y_phy_binary ~ x1 + x2, data = d, start.alpha = 1, phy
 R2(z.f, z.r3)
 ```
 
-    ## Models of class phyloglm only have R2.lik method.
+    ## Models of class phyloglm only have a R2_lik method.
 
-    ##     R2_lik 
+    ##     R2_lik
     ## 0.08364779
 
 # Citation
 
-Please cite the following papers if you find this package useful:
+Please cite these papers when using rr2.
 
-> -   [Anthony R. Ives. 2018. R2s for Correlated Data: Phylogenetic
->     Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2,
->     March 2019, Pages
->     234-251.](https://doi.org/10.1093/sysbio/syy060)  
-> -   [Anthony R. Ives and Daijiang Li (2018). rr2: An R package to
->     calculate R^2s for regression models. The Journal of Open Source
->     Software, 3(30), 1028.](https://doi.org/10.21105/joss.01028)
+> - [Anthony R. Ives. 2019. R2s for Correlated Data: Phylogenetic
+>   Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2,
+>   March 2019, Pages 234-251.](https://doi.org/10.1093/sysbio/syy060)
+> - [Anthony R. Ives and Daijiang Li (2018). rr2: An R package to
+>   calculate R^2s for regression models. The Journal of Open Source
+>   Software, 3(30), 1028.](https://doi.org/10.21105/joss.01028)
 
 # Contributing
 

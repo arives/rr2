@@ -6,22 +6,22 @@
 \usage{
 partialR2adj(
   mod,
-  df.f = summary(mod)$df[1],
+  df.f = stats::df.residual(mod),
   mod.r,
-  df.r = summary(mod.r)$df[1]
+  df.r = stats::df.residual(mod.r)
 )
 }
 \arguments{
 \item{mod}{A linear regression model.}
 
-\item{df.f}{Degree of freedom of the \code{mod}.}
+\item{df.f}{Residual degrees of freedom of \code{mod}.}
 
 \item{mod.r}{A reduced model based on \code{mod}.}
 
-\item{df.r}{Degree of freedom of the reduced \code{mod.r}.}
+\item{df.r}{Residual degrees of freedom of reduced \code{mod.r}.}
 }
 \value{
-A list of both R2 and adjusted R2 , the latter is not necessary to be between 0 and 1.
+A list with R2 and adjusted R2. The adjusted value can be negative.
 }
 \description{
 Get adjusted partial R2 by comparing a model and its reduced model.
