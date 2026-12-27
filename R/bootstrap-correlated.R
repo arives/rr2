@@ -10,6 +10,7 @@ phylo_generator <- function(m, phy) {
   }
   phy <- fitted_tree(m, phy)
   rows <- fit_rows(m)
+  if (is.null(rows)) stop("Row names are required to match bootstrap draws to tree tips.")
   if (inherits(m, "phyloglm")) {
     X <- m$X[phy$tip.label, , drop = FALSE]
     if (ncol(X) == 1) {

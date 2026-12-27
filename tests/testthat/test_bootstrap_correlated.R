@@ -68,3 +68,28 @@ test_that("GLS refits stop if the original rows or predictors have changed", {
   d <- d[-1, ]
   expect_error(R2_boot(m, nsim = 2, resid = FALSE), "original GLS data")
 })
+
+test_that("intercept-only phyloglm simulations retain tip order", {
+  ex <- tree_example()
+  m <- phylolm::phyloglm(z ~ 1, ex$data, ex$phy)
+  set.seed(7)
+  y <- phylolm::rbinTrait(phy = ex$phy, beta = m$coefficients, alpha = m$alpha)
+  set.seed(7)
+  expect_equal(response_generator(m, ex$phy)(), as.numeric(y[rownames(m$X)]))
+  m$X[, 1] <- ex$data[rownames(m$X), "x"]
+  expect_error(response_generator(m, ex$phy), "non-intercept")
+})
+
+test_that("paired bootstrap requires identifiable matching observations", {
+  ex <- tree_example()
+  m <- phylolm::phylolm(y ~ x, ex$data, ex$phy)
+  r <- lm(y ~ 1, ex$data)
+  expect_error(paired_refits(m, lm(mpg ~ 1, mtcars), ex$phy), "Cannot align")
+  rownames(m$X) <- NULL
+  expect_equal(fit_rows(m), names(m$y))
+  other <- m
+  names(m$y) <- NULL
+  expect_error(paired_refits(other, m, ex$phy), "Row names")
+  expect_error(paired_refits(m, r, ex$phy), "Row names")
+  expect_error(paired_refits(m, NULL, ex$phy), "Row names")
+})
