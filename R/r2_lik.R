@@ -274,29 +274,52 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
     }
 }
 
-R2_lik.lm <- function(mod = NULL, mod.r = NULL) {
-    n <- stats::nobs(mod)
-    
-    R2_lik <- 1 - exp(-2/n * (logLik(mod)[[1]] - logLik(mod.r)[[1]]))
-    return(R2_lik)
+likelihood_r2 <- function(ll, ll.r, n, discrete = FALSE) {
+  if (length(ll) != 1 || length(ll.r) != 1 || !is.finite(ll) || !is.finite(ll.r)) {
+    stop("Both models must have a finite log-likelihood.")
+  }
+  r2 <- -expm1(-2 * (ll - ll.r) / n)
+  # Only probability masses are bounded by one. Applying the correction
+  # to continuous densities would change R2 when the units of y change.
+  if (!discrete) return(r2)
+  if (ll.r == 0) stop("R2_lik is undefined for a reduced log-likelihood of zero.")
+  r2 / -expm1(2 * ll.r / n)
 }
 
-R2_lik.glm <- R2_lik.lm
+model_loglik <- function(m) {
+  if (inherits(m, "glm") && family(m)$family == "Gamma") {
+    # logLik.glm uses an approximate dispersion for Gamma. Estimate the
+    # common shape by ML, with prior weights multiplying the log densities.
+    y <- as.vector(model.response(model.frame(m)))
+    mu <- m$fitted.values
+    w <- m$prior.weights
+    d <- sum(w * (y / mu - 1 - log(y / mu))) / sum(w)
+    if (d <= 0) stop("Gamma shape is undefined for a perfect fit.")
+    shape <- stats::uniroot(function(a) log(a) - digamma(a) - d,
+                            c(0.01 / d, 2 / d), tol = 1e-10)$root
+    return(sum(w * stats::dgamma(y, shape = shape, rate = shape / mu, log = TRUE)))
+  }
+  if (is_pglmm(m)) return(as.numeric(m$logLik))
+  as.numeric(logLik(m))
+}
+
+R2_lik.lm <- function(mod, mod.r) {
+  likelihood_r2(model_loglik(mod), model_loglik(mod.r), stats::nobs(mod))
+}
 
 R2_lik.lmerMod <- R2_lik.lm
+R2_lik.gls <- R2_lik.lm
 
-R2_lik.glmerMod <- function(mod = NULL, mod.r = NULL) {
-    X <- model.matrix(mod)
-    n <- dim(X)[1]
-    R2_lik <- (1 - exp(-2/n * (logLik(mod) - logLik(mod.r))))/(1 - exp(2/n * logLik(mod.r)))
-    return(R2_lik)
+R2_lik.glm <- function(mod, mod.r) {
+  fam <- family(mod)$family
+  discrete <- fam %in% c("binomial", "poisson") || grepl("^Negative Binomial", fam)
+  likelihood_r2(model_loglik(mod), model_loglik(mod.r), stats::nobs(mod), discrete)
 }
 
-R2_lik.phylolm <- function(mod = NULL, mod.r = NULL) {
-    X <- mod$X
-    n <- dim(X)[1]
-    R2_lik <- 1 - exp(-2/n * (logLik(mod)[[1]] - logLik(mod.r)[[1]]))
-    return(R2_lik)
+R2_lik.glmerMod <- R2_lik.glm
+
+R2_lik.phylolm <- function(mod, mod.r) {
+  likelihood_r2(model_loglik(mod), model_loglik(mod.r), nrow(mod$X))
 }
 
 R2_lik.phyloglm <- function(mod = NULL, mod.r = NULL) {
@@ -329,43 +352,10 @@ R2_lik.phyloglm <- function(mod = NULL, mod.r = NULL) {
         LL.r <- logLik(mod.r)
     }
     
-    R2_lik <- (1 - exp(-2/n * (LL - LL.r)))/(1 - exp(2/n * LL.r))
-    
-    return(R2_lik)
+    likelihood_r2(as.numeric(LL), as.numeric(LL.r), n, discrete = TRUE)
 }
 
-R2_lik.gls <- function(mod = NULL, mod.r = NULL) {
-  n <- mod$dims$N
-  R2_lik <- 1 - exp(-2/n * (logLik(mod)[[1]] - logLik(mod.r)[[1]]))
-  return(R2_lik)
-}
-
-R2_lik.pglmm <- function(mod = NULL, mod.r = NULL) {
-  n <- nrow(mod$X)
-  if (inherits(mod.r, "glm") && mod$family %in% c("Gamma", "gamma")) {
-    # logLik.glm uses an approximate dispersion for Gamma. Estimate the
-    # common shape by ML, with prior weights multiplying the log densities.
-    y <- as.vector(model.response(model.frame(mod.r)))
-    mu <- mod.r$fitted.values
-    w <- mod.r$prior.weights
-    d <- sum(w * (y / mu - 1 - log(y / mu))) / sum(w)
-    if (d <= 0) stop("Gamma shape is undefined for a perfect fit.")
-    shape <- stats::uniroot(function(a) log(a) - digamma(a) - d,
-                            c(0.01 / d, 2 / d), tol = 1e-10)$root
-    ll.r <- sum(w * stats::dgamma(y, shape = shape, rate = shape / mu, log = TRUE))
-  } else if (inherits(mod.r, "lm")) {
-    ll.r <- as.numeric(logLik(mod.r))
-  } else {
-    ll.r <- as.numeric(mod.r$logLik)
-  }
-  ll <- as.numeric(mod$logLik)
-  if (length(ll) != 1 || length(ll.r) != 1 || !is.finite(ll) || !is.finite(ll.r)) {
-    stop("Both models must have a finite log-likelihood.")
-  }
-  r2 <- -expm1(-2 * (ll - ll.r) / n)
-  # Only probability masses are bounded by one. Applying the correction
-  # to continuous densities would change R2 when the units of y change.
-  if (mod$family %in% c("gaussian", "Gamma", "gamma", "beta")) return(r2)
-  if (ll.r == 0) stop("R2_lik is undefined for a reduced log-likelihood of zero.")
-  r2 / -expm1(2 * ll.r / n)
+R2_lik.pglmm <- function(mod, mod.r) {
+  discrete <- !mod$family %in% c("gaussian", "Gamma", "gamma", "beta")
+  likelihood_r2(model_loglik(mod), model_loglik(mod.r), nrow(mod$X), discrete)
 }
