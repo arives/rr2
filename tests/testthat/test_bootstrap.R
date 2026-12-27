@@ -113,7 +113,9 @@ test_that("an optimizer failure in either fit invalidates the replicate", {
   expect_error(check_refit(lmm), "Mixed model did not converge")
   expect_error(check_refit(structure(list(convcode = 1), class = "communityPGLMM")), "pglmm")
   expect_error(check_refit(structure(list(convergence = 1), class = "phyloglm")), "phyloglm")
-  expect_error(check_refit(structure(list(convergeflag = "failed"), class = "binaryPGLMM")), "binaryPGLMM")
+  ex <- tree_example()
+  fit <- binaryPGLMM(z ~ x, ex$data, ex$phy, maxit.pql = 1)
+  expect_error(check_refit(fit), "binaryPGLMM")
 })
 
 test_that("a non-finite prediction estimate preserves other measures in that draw", {

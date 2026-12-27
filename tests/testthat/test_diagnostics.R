@@ -50,6 +50,11 @@ test_that("phylogenetic diagnostics identify missing trees and unavailable measu
   expect_equal(info$lik_status, "available")
   expect_match(info$resid_status, "phy")
   expect_equal(R2_diagnostics(g, phy = ex$phy)$pred_status, "available")
+  if ("REML" %in% names(formals(phylolm::phylolm))) {
+    reml <- phylolm::phylolm(y ~ x, d, ex$phy, REML = TRUE)
+    expect_equal(R2_diagnostics(reml)$method, "REML")
+    expect_match(R2_diagnostics(reml)$lik_status, "REML = FALSE")
+  }
   b <- binaryPGLMM(z ~ x, d, ex$phy)
   info <- R2_diagnostics(b)
   expect_equal(info$method, "PQL")

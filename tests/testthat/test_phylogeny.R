@@ -79,7 +79,11 @@ test_that("transf_phy applies the fitted parameter at full precision after pruni
   expect_error(transf_phy(bm, bad), "unique tip labels")
   # Earlier fits may only carry names on the design matrix.
   names(bm$y) <- NULL
+  bm$sigma2_error <- NULL
   expect_equal(ape::vcv(transf_phy(bm, ex$phy)), C)
+  expect_equal(phylolm_covariance(bm, ex$phy), bm$sigma2 * C)
+  rownames(bm$X) <- NULL
+  expect_error(transf_phy(bm, ex$phy), "match the fitted observations")
 })
 
 test_that("OU residual scaling counts a random root once and uses diffusion units", {

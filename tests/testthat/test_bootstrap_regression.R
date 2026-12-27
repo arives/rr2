@@ -77,3 +77,19 @@ test_that("unsupported response simulation fails before running bootstraps", {
   b$prior.weights[1] <- 0.5
   expect_error(response_generator(b, NULL), "integers")
 })
+
+test_that("GLMM simulations use binary indicators for factors and counts for Poisson", {
+  set.seed(105)
+  d <- data.frame(group = factor(rep(1:20, each = 15)), x = rnorm(300))
+  eta <- d$x / 2 + rnorm(20)[d$group]
+  d$z <- factor(rbinom(nrow(d), 1, plogis(eta)), labels = c("absent", "present"))
+  d$y <- rpois(nrow(d), exp(eta))
+  b <- lme4::glmer(z ~ x + (1 | group), data = d, family = binomial())
+  p <- lme4::glmer(y ~ x + (1 | group), data = d, family = poisson())
+  z <- simulate(b, seed = 90, re.form = NA)[[1]]
+  y <- simulate(p, seed = 90, re.form = NA)[[1]]
+  set.seed(90)
+  expect_equal(response_generator(b, NULL)(), as.numeric(z == "present"))
+  set.seed(90)
+  expect_equal(response_generator(p, NULL)(), as.numeric(y))
+})
