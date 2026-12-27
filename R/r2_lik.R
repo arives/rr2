@@ -21,6 +21,12 @@
 #' by maximum likelihood. For \code{lm} and \code{glm}, \eqn{n} counts
 #' rows of positive weight, including one row per nonempty binomial group.
 #'
+#' For two-column binomial counts with additional weights, use the same
+#' groups and weights in both fits. Repeating a group and pooling its
+#' trials can give identical fitted probabilities but different likelihoods.
+#' Ordinary two-column counts and proportions weighted by the trial counts
+#' are interchangeable when there are no additional weights.
+#'
 #' Use \code{method = "ML"} for \code{gls} and \code{REML = FALSE}
 #' for \code{phylolm} and \code{lmer}. Restricted \code{lmer} fits are
 #' refitted by maximum likelihood for this measure only. A quasi-likelihood

@@ -55,6 +55,24 @@ check_comparison <- function(mod, mod.r) {
   invisible(NULL)
 }
 
+# In a two-column binomial fit, weights multiply each group's log mass.
+# Pooling those trials changes the combinatorial term in the likelihood.
+# Record only the rows with extra weights, in a common order for both fits.
+binomial_group_weights <- function(m) {
+  if (!inherits(m, c("glm", "glmerMod")) || family(m)$family != "binomial") return(NULL)
+  mf <- model.frame(m)
+  w <- stats::model.weights(mf)
+  if (is.null(w)) return(NULL)
+  y <- model.response(mf)
+  if (!is.matrix(y) || ncol(y) != 2) return(NULL)
+  size <- rowSums(y)
+  if (!any(size > 1)) return(NULL)
+  idx <- which(size > 0 & w > 0 & w != 1)
+  if (!length(idx)) return(NULL)
+  idx <- idx[order(rownames(mf)[idx])]
+  stats::setNames(as.numeric(w[idx]), rownames(mf)[idx])
+}
+
 likelihood_problem <- function(m) {
   if (is_pglmm(m)) return(pglmm_lik_problem(m))
   if (inherits(m, "gls") && identical(m$method, "REML")) {

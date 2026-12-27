@@ -4,6 +4,10 @@ measure_problems <- function(mod, mod.r) {
   problems <- c(R2_lik = NA_character_, R2_resid = NA_character_, R2_pred = NA_character_)
   lik <- likelihood_problem(mod)
   if (is.null(lik)) lik <- likelihood_problem(mod.r)
+  if (is.null(lik) && !is.null(mod.r) &&
+      !identical(binomial_group_weights(mod), binomial_group_weights(mod.r))) {
+    lik <- "R2_lik requires the same binomial grouping and group weights in both fits."
+  }
   if (inherits(mod, "binaryPGLMM")) {
     lik <- "Models of class binaryPGLMM do not have a R2_lik method."
   }

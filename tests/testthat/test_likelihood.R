@@ -114,3 +114,23 @@ test_that("phyloglm signals either unconverged fit without an independence refit
   expect_match(warnings[1], "Full model")
   expect_match(warnings[2], "Reduced model")
 })
+
+test_that("repeating binomial groups and pooling their trials have different likelihoods", {
+  d <- transform(lme4::cbpp, w = 2 + as.numeric(period))
+  m <- glm(cbind(incidence, size - incidence) ~ period, data = d, weights = w, family = binomial())
+  repeated <- update(m, . ~ 1, data = d[nrow(d):1, ])
+  pooled <- glm(incidence / size ~ 1, data = d, weights = w * size, family = binomial())
+  expect_equal(unname(rev(fitted(repeated))), unname(fitted(pooled)))
+  expect_false(isTRUE(all.equal(as.numeric(logLik(repeated)), as.numeric(logLik(pooled)))))
+  expect_equal(R2(m, repeated), R2(m))
+  expect_error(R2_lik(m, pooled), "grouping")
+  expect_error(R2_lik(pooled, repeated), "grouping")
+  expect_match(R2_diagnostics(m, pooled)$lik_status, "grouping")
+  expect_message(ans <- R2(m, pooled), "grouping")
+  expect_equal(ans, R2(m, repeated, lik = FALSE))
+  expect_error(R2(m, update(pooled, weights = size), lik = FALSE), "trials")
+  mixed <- lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
+                       data = d, weights = w, family = binomial())
+  expect_error(R2_lik(mixed, pooled), "grouping")
+  expect_equal(R2_lik(mixed, repeated), R2_lik(mixed))
+})
