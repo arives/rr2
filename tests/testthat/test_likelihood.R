@@ -83,3 +83,34 @@ test_that("REML refits apply only to the likelihood in both positions", {
   expect_equal(ans[["R2_pred"]], 1 - var(resid(m)) / var(resid(r)))
   expect_true(lme4::isREML(m) && lme4::isREML(r))
 })
+
+test_that("likelihood ratios retain tiny improvements and reject undefined comparisons", {
+  # Linearization is accurate here. Subtracting exp(x) from one loses all digits.
+  tiny <- likelihood_r2(-1, -1 - 1e-12, 1e6)
+  expect_gt(tiny, 0)
+  expect_equal(tiny / (2 * ((1 + 1e-12) - 1) / 1e6), 1)
+  for (bad in list(NA_real_, Inf, -Inf, numeric())) {
+    expect_error(likelihood_r2(bad, -1, 10), "finite")
+    expect_error(likelihood_r2(-1, bad, 10), "finite")
+  }
+  expect_error(likelihood_r2(-1, 0, 10, discrete = TRUE), "zero")
+  expect_equal(likelihood_r2(-1, 0, 10), 1 - exp(0.2))
+})
+
+test_that("Gamma models need positive residual variation to estimate shape", {
+  m <- glm(mpg ~ wt, data = mtcars, family = Gamma("log"))
+  m$fitted.values <- mtcars$mpg
+  expect_error(R2_lik(m), "perfect fit")
+})
+
+test_that("phyloglm signals either unconverged fit without an independence refit", {
+  ex <- tree_example()
+  m <- phylolm::phyloglm(z ~ x, data = ex$data, phy = ex$phy)
+  m$convergence <- 1
+  m$alphaWarn <- 0
+  warnings <- capture_warnings(value <- R2_lik(m, m))
+  expect_equal(value, 0)
+  expect_equal(length(warnings), 2)
+  expect_match(warnings[1], "Full model")
+  expect_match(warnings[2], "Reduced model")
+})

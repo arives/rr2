@@ -71,3 +71,31 @@ test_that("invalid reduced LMMs are rejected by each method", {
     expect_error(fun(m, glm(mpg ~ wt, mtcars, family = gaussian())), "mod.r")
   }
 })
+
+test_that("requested measures retain names and undefined estimates remain visible", {
+  m <- lm(mpg ~ wt + disp, mtcars)
+  for (r in list(NULL, update(m, . ~ wt))) {
+    expected <- c(R2_lik = R2_lik(m, r), R2_resid = R2_resid(m, r), R2_pred = R2_pred(m, r))
+    for (i in 1:7) {
+      keep <- as.logical(intToBits(i)[1:3])
+      expect_equal(R2(m, r, lik = keep[1], resid = keep[2], pred = keep[3]), expected[keep])
+    }
+  }
+  expect_error(R2(m, lik = FALSE, resid = FALSE, pred = FALSE), "at least one")
+  expect_error(R2(list()), "Unsupported")
+  expect_error(partialR2(m, 1), "mod.r")
+  constant <- lm(rep(0, 10) ~ 1)
+  x <- R2(constant, lik = FALSE)
+  expect_equal(names(x), c("R2_resid", "R2_pred"))
+  expect_true(all(is.nan(x)))
+})
+
+test_that("all comparison entry points reject the same incompatible models", {
+  d <- mtcars
+  m <- glm(am ~ wt, data = d, family = binomial())
+  r <- update(m, family = binomial("probit"))
+  for (fun in list(R2, R2_diagnostics, R2_lik, R2_resid, R2_pred, R2_boot)) {
+    expect_error(fun(m, r), "family and link")
+  }
+  expect_error(R2_compare(m, list(probit = r)), "probit.*link")
+})
