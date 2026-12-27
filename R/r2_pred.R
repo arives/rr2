@@ -340,123 +340,49 @@ R2_pred.glmerMod <- function(mod, mod.r) {
     var(as.vector(na.omit(resid(mod.r, type = "response"))))
 }
 
-R2_pred.phylolm <- function(mod = NULL, mod.r = NULL, phy = NULL) {
-  y <- mod$y
-  X <- mod$X
-  n <- dim(X)[1]
-  
-  if (!mod$model %in% c("lambda", "OUrandomRoot", "OUfixedRoot", "BM", "kappa", 
-                        "delta", "EB", "trend")) {
-    stop("Evolution model not supported yet.")
-  }
-  
-  phy.f <- transf_phy(mod, phy)  # function in the utils.R
-  
-  V <- ape::vcv(phy.f)
-  R <- y - stats::fitted(mod)
-  
-  Rhat <- matrix(0, nrow = n, ncol = 1)
-  for (j in 1:n) {
-    r <- R[-j]
-    VV <- V[-j, -j]
-    iVV <- solve(VV)
-    v <- V[j, -j]
-    Rhat[j] <- v %*% iVV %*% r
-  }
-  
-  Yhat <- as.numeric(stats::fitted(mod) + Rhat)
-  SSE.pred <- var(y - Yhat)
-  
-  # reduced model
-  if (inherits(mod.r, "phylolm")) {
-    if (!mod.r$model %in% c("lambda", "OUrandomRoot", "OUfixedRoot", "BM", "kappa", 
-                            "delta", "EB", "trend")) {
-      stop("Evolution model not supported yet.")
-    }
-    
-    phy.r <- transf_phy(mod.r, phy)
-    
-    V.r <- ape::vcv(phy.r)
-    R.r <- y - stats::fitted(mod.r)
-    Rhat.r <- matrix(0, nrow = n, ncol = 1)
-    for (j in 1:n) {
-      r.r <- R.r[-j]
-      VV.r <- V.r[-j, -j]
-      iVV.r <- solve(VV.r)
-      v.r <- V.r[j, -j]
-      Rhat.r[j] <- v.r %*% iVV.r %*% r.r
-    }
-    Yhat.r <- as.numeric(stats::fitted(mod.r) + Rhat.r)
-  }
-  
-  if (inherits(mod.r, "lm")) {
-    Yhat.r <- stats::fitted(mod.r)
-  }
-  
-  SSE.pred.r <- var(y - Yhat.r)
-  
-  return(1 - SSE.pred/SSE.pred.r)
+# The conditional prediction error of residual i given the other residuals
+# is (P r)[i] / P[i,i], with P = solve(V). Factor V only once.
+conditional_errors <- function(V, r) {
+  P <- chol2inv(chol(V))
+  as.vector(P %*% r) / diag(P)
 }
 
-R2_pred.gls <- function(mod = NULL, mod.r = NULL) {
-  y <- as.numeric(fitted(mod.r)+resid(mod.r))
-  n <- mod$dims$N
-  
-  V <- nlme::corMatrix(mod$modelStruct$corStruct)
-  if(length(V)>1) {
-    V <- Matrix::bdiag(V)
-    V <- as.matrix(V)
+R2_pred.phylolm <- function(mod, mod.r, phy) {
+  error.var <- function(m) {
+    if (inherits(m, "lm")) return(var(as.vector(m$residuals)))
+    if (!m$model %in% c("lambda", "OUrandomRoot", "OUfixedRoot", "BM", "kappa",
+                        "delta", "EB", "trend")) {
+      stop("Evolution model not supported yet.")
+    }
+    V <- ape::vcv(transf_phy(m, phy))
+    r <- m$y - fitted(m)
+    if (!is.null(names(r))) V <- V[names(r), names(r)]
+    var(conditional_errors(V, r))
   }
-  if(!is.null(attr(mod$modelStruct$varStruct, 'weights'))){
-    Vdiag <- 1/attr(mod$modelStruct$varStruct, 'weights')
-    V <- diag(Vdiag) %*% V %*% diag(Vdiag)
-  }
-  R <- y - stats::fitted(mod)
-  
-  Rhat <- matrix(0, nrow = n, ncol = 1)
-  for (j in 1:n) {
-    r <- R[-j]
-    VV <- V[-j, -j]
-    iVV <- solve(VV)
-    v <- V[j, -j]
-    Rhat[j] <- v %*% iVV %*% r
-  }
-  
-  Yhat <- as.numeric(fitted(mod) + Rhat)
-  SSE.pred <- var(y - Yhat)
-  
-  # reduced model
-  if (inherits(mod.r, "gls")) {
+  1 - error.var(mod) / error.var(mod.r)
+}
 
-    V.r <- nlme::corMatrix(mod.r$modelStruct$corStruct)
-    if(length(V.r)>1) {
-      V.r <- Matrix::bdiag(V.r)
-      V.r <- as.matrix(V.r)
+R2_pred.gls <- function(mod, mod.r) {
+  error.var <- function(m) {
+    r <- as.vector(m$residuals)
+    if (inherits(m, "lm") || is.null(m$modelStruct$corStruct)) return(var(r))
+    V <- nlme::corMatrix(m$modelStruct$corStruct)
+    w <- attr(m$modelStruct$varStruct, "weights")
+    if (is.list(V)) {
+      # nlme stores the correlations and weights by group, but returns
+      # residuals in the original data order. Groups are independent.
+      r <- r[order(m$groups)]
+      if (!is.null(w)) r <- w * r
+      groups <- rep(seq_along(V), vapply(V, nrow, integer(1)))
+      errors <- unlist(Map(conditional_errors, V, split(r, groups)), use.names = FALSE)
+    } else {
+      if (!is.null(w)) r <- w * r
+      errors <- conditional_errors(V, r)
     }
-    if(!is.null(attr(mod.r$modelStruct$varStruct, 'weights'))){
-      Vdiag.r <- 1/attr(mod.r$modelStruct$varStruct, 'weights')
-      V.r <- diag(Vdiag.r) %*% V.r %*% diag(Vdiag.r)
-    }
-    R.r <- y - fitted(mod.r)
-    
-    Rhat.r <- matrix(0, nrow = n, ncol = 1)
-    for (j in 1:n) {
-      r.r <- R.r[-j]
-      VV.r <- V.r[-j, -j]
-      iVV.r <- solve(VV.r)
-      v.r <- V.r[j, -j]
-      Rhat.r[j] <- v.r %*% iVV.r %*% r.r
-    }
-    Yhat.r <- as.numeric(fitted(mod.r) + Rhat.r)
+    if (!is.null(w)) errors <- errors / w
+    var(errors)
   }
-  
-  if (inherits(mod.r, "lm")) {
-    Yhat.r <- stats::fitted(mod.r)
-  }
-  
-  SSE.pred.r <- var(y - Yhat.r)
-  
-  return(1 - SSE.pred/SSE.pred.r)
+  1 - error.var(mod) / error.var(mod.r)
 }
 
 R2_pred.binaryPGLMM <- function(mod = NULL, mod.r = NULL) {
@@ -466,12 +392,12 @@ R2_pred.binaryPGLMM <- function(mod = NULL, mod.r = NULL) {
     
     if (class(mod.r)[1] == "binaryPGLMM") {
         Yhat.r <- mod.r$mu
-        SSE.pred.r <- var(y - Yhat.r)
+        SSE.pred.r <- var(mod.r$y - Yhat.r)
     }
     
     if (class(mod.r)[1] == "glm") {
         Yhat.r <- mod.r$fitted.values
-        SSE.pred.r <- var(y - Yhat.r)
+        SSE.pred.r <- var(glm_response(mod.r) - Yhat.r)
     }
     
     return(1 - SSE.pred/SSE.pred.r)

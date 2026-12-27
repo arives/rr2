@@ -40,3 +40,40 @@ test_that("invalid reduced LMMs are rejected by each method", {
     expect_error(fun(m, glm(mpg ~ wt, mtcars, family = gaussian())), "mod.r")
   }
 })
+
+# Direct calculation with one solve per observation, for comparison.
+tip_errors <- function(V, r) {
+  vapply(seq_along(r), function(i) {
+    r[i] - V[i, -i] %*% solve(V[-i, -i], r[-i])
+  }, numeric(1))
+}
+
+test_that("conditional prediction agrees with deleting each tip", {
+  set.seed(7)
+  phy <- ape::rtree(25)
+  d <- data.frame(y = rnorm(25), x = rnorm(25), row.names = sample(phy$tip.label))
+  m <- phylolm::phylolm(y ~ x, data = d, phy = phy, model = "BM")
+  r <- lm(y ~ x, data = d)
+  V <- ape::vcv(phy)
+  errors <- tip_errors(V, m$y - fitted(m))
+  expect_equal(R2_pred(m, r, phy = phy), 1 - var(errors) / var(resid(r)), tolerance = 1e-10)
+  expect_equal(R2_pred(m, m, phy = phy), 0)
+})
+
+test_that("GLS predictions respect groups, weights and original row order", {
+  set.seed(4)
+  d <- as.data.frame(nlme::Orthodont)
+  d <- d[sample(nrow(d)), ]
+  m <- nlme::gls(distance ~ age, d, correlation = nlme::corAR1(form = ~ 1 | Subject),
+                 weights = nlme::varFixed(~ age), method = "ML")
+  V <- nlme::corMatrix(m$modelStruct$corStruct)
+  errors <- unlist(lapply(names(V), function(g) {
+    idx <- which(d$Subject == g)
+    D <- diag(sqrt(d$age[idx]))
+    tip_errors(D %*% V[[g]] %*% D, resid(m)[idx])
+  }))
+  expect_equal(R2_pred(m), 1 - var(errors) / var(d$distance), tolerance = 1e-10)
+  r <- nlme::gls(distance ~ age, d, method = "ML")
+  expect_equal(R2_pred(r), 1 - var(resid(r)) / var(d$distance))
+  expect_equal(R2_pred(m, r), 1 - var(errors) / var(resid(r)))
+})
