@@ -166,3 +166,25 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
   }
   out[use]
 }
+
+# Intercept-only fits on the observations actually used by lm, glm and
+# lme4. Use the weights in the model frame: for cbind(successes, failures)
+# glm itself multiplies these weights by the numbers of trials.
+null_model <- function(mod) {
+  mf <- model.frame(mod)
+  y <- model.response(mf)
+  w <- stats::model.weights(mf)
+  o <- stats::model.offset(mf)
+  if (inherits(mod, c("glm", "glmerMod"))) {
+    return(stats::glm(y ~ 1, weights = w, offset = o, family = family(mod)))
+  }
+  stats::lm(y ~ 1, weights = w, offset = o)
+}
+
+# Response on the scale of fitted probabilities.
+glm_response <- function(mod) {
+  y <- model.response(model.frame(mod))
+  if (is.matrix(y) && ncol(y) == 2) y <- y[, 1] / rowSums(y)
+  if (is.factor(y)) y <- as.numeric(y) - 1
+  as.vector(y)
+}

@@ -450,3 +450,27 @@ pglmm_sig2e <- function(mod, y, mu, sigma2_d) {
   }
   exp(mean(log(delta)))
 }
+
+# The distribution-specific variance sigma2_d of R2_resid() for a family and
+# link (from the response y and the fitted means mu): the variance of the
+# working residuals ("s2w"), or for binomial models with the logit link, the
+# options "NS" and "rNS". Families with the log link (poisson, negative
+# binomial, Gamma) have the working residuals (y - mu) / mu.
+glm_sig2e <- function(y, mu, family, link, sigma2_d) {
+  if (family == "binomial") {
+    if (sigma2_d == "s2w") {
+      g <- stats::make.link(link)
+      return(stats::var((y - mu) / g$mu.eta(g$linkfun(mu))))
+    }
+    if (link == "probit" && sigma2_d == "NS") return(1)
+    if (link != "logit") stop("Use sigma2_d = 's2w' for this link.")
+    if (sigma2_d == "NS") return(pi^2 / 3)
+    return(0.8768809 * pi^2 / 3)
+  }
+  if (link == "log") return(stats::var((y - mu) / mu))
+  if (family == "poisson") {
+    g <- stats::make.link(link)
+    return(stats::var((y - mu) / g$mu.eta(g$linkfun(mu))))
+  }
+  stop("There is no R2_resid method for this family and link.")
+}
