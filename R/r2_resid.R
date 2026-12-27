@@ -220,8 +220,8 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
     if (class(mod)[1] == "merModLmerTest") 
         class(mod) <- "lmerMod"
     
-    if (!is.element(class(mod)[1], c("lm", "glm", "lmerMod", "glmerMod", "phylolm", "gls", "pglmm_compare", "binaryPGLMM"))) {
-        stop("mod must be class one of classes lm, glm, lmerMod, glmerMod, phylolm, gls, pglmm_compare, binaryPGLMM.")
+    if (!is.element(class(mod)[1], c("lm", "glm", "lmerMod", "glmerMod", "phylolm", "gls", "pglmm", "communityPGLMM", "pglmm_compare", "binaryPGLMM"))) {
+        stop("mod must be class one of classes lm, glm, lmerMod, glmerMod, phylolm, gls, pglmm, communityPGLMM, pglmm_compare, binaryPGLMM.")
     }
     
     sigma2_d <- match.arg(sigma2_d)
@@ -318,18 +318,13 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS"),
       }
     }
     
-    if (class(mod)[1] == "pglmm_compare") {
-      if (!is.object(mod.r)) {
-        mod.r <- pglmm_null_model(mod)
+    if (is_pglmm(mod)) {
+      if (!pglmm_has_resid(mod)) stop("There is no R2_resid method for this pglmm model.")
+      if (is.null(mod.r)) mod.r <- pglmm_null_model(mod)
+      if (!is_pglmm(mod.r) && !inherits(mod.r, "lm")) {
+        stop("mod.r must be a pglmm, pglmm_compare, lm or glm model.")
       }
-      if (!any(class(mod.r) %in% c("lm", "pglmm_compare", "glm"))) {
-        stop("mod.r must be class lm, pglmm_compare or glm.")
-      }
-      if (mod$family == "gaussian") {
-        return(R2_resid.pglmm_compare.gaussian(mod, mod.r))
-      } else {
-        return(R2_resid.pglmm_compare.glm(mod, mod.r, sigma2_d = sigma2_d))
-      }
+      return(R2_resid.pglmm(mod, mod.r, sigma2_d))
     }
 
     if (class(mod)[1] == "binaryPGLMM") {
@@ -640,70 +635,45 @@ R2_resid.gls.phylo <- function(mod = NULL, mod.r = NULL) {
   return(R2_resid)
 }
 
-R2_resid.pglmm_compare.gaussian <- function(mod = NULL, mod.r = NULL) {
-  
-  if(mod$REML == T) warning("You are fitting mod.f with REML.")
-  
-  X <- mod$X
-  n <- dim(X)[1]
-
-  phy.f <- mod$phy
-  scal <- mod$s2resid + mod$s2n * sum(phy.f$edge.length)/n
-  sigma2 <- 1
-  
-  if ("pglmm_compare" %in% class(mod.r)) {
-    
-    if(mod.r$REML == T) warning("You are fitting mod.r with REML.")
-    
-    phy.r <- mod.r$phy
-    scal.r <- mod.r$s2resid + mod.r$s2n * sum(phy.r$edge.length)/n
-    sigma2.r <- 1
+R2_resid.pglmm <- function(mod, mod.r, sigma2_d) {
+  if (mod$family == "gaussian") {
+    return(1 - pglmm_resid_var(mod) / pglmm_resid_var(mod.r))
   }
-  
-  if ("lm" %in% class(mod.r)) {
-    X.r <- model.matrix(mod.r)
-    p.r <- dim(X.r)[2]
-    scal.r <- 1
-    sigma2.r <- (n - p.r)/n * stats::sigma(mod.r)^2
-  }
-  
-  R2_resid <- 1 - (scal * sigma2)/(scal.r * sigma2.r)
-  return(as.numeric(R2_resid))
+  y <- pglmm_response(mod)
+  1 - pglmm_resid_fraction(mod, y, sigma2_d) / pglmm_resid_fraction(mod.r, y, sigma2_d)
 }
 
-R2_resid.pglmm_compare.glm <- function(mod = NULL, mod.r = NULL, sigma2_d = sigma2_d) {
-  
-  # the response on the scale of mu (proportions for binomial data with
-  # more than one trial)
-  y <- pglmm_response(mod)
-  # variance of the random effects (phylogenetic, and 1|obs if any)
-  scal <- pglmm_compare_ranef_var(mod)
-  mu <- as.vector(mod$mu)
-  Yhat <- as.matrix(pglmm_predicted_values(mod))[, 1]
-  link <- if (mod$family == "binomial") "logit" else "log"
-  sig2e <- pglmm_sig2e(y, mu, mod$family, link, sigma2_d)
-  SSE.resid <- as.numeric(sig2e/(var(Yhat) + scal + sig2e))
-  
-  # reduced model
-  if (class(mod.r)[1] == "pglmm_compare") {
-    scal.r <- pglmm_compare_ranef_var(mod.r)
-    mu.r <- as.vector(mod.r$mu)
-    Yhat.r <- as.matrix(pglmm_predicted_values(mod.r))[, 1]
-    sig2e.r <- pglmm_sig2e(y, mu.r, mod.r$family, link, sigma2_d)
-    SSE.resid.r <- as.numeric(sig2e.r/(var(Yhat.r) + scal.r + sig2e.r))
+# As for lmer, use the residual variance. For pglmm_compare the phylogenetic
+# term is part of the PGLS error, scaled by the total branch length per tip.
+pglmm_resid_var <- function(mod) {
+  if (inherits(mod, "lm")) return(stats::deviance(mod) / stats::nobs(mod))
+  if (isTRUE(mod$REML)) warning("The model was fitted with REML.")
+  s2 <- as.numeric(mod$s2resid)
+  if (inherits(mod, "pglmm_compare")) {
+    s2 <- s2 + mod$s2n[1] * sum(mod$phy$edge.length) / nrow(mod$X)
   }
-  
-  if (inherits(mod.r, "glm")) {
-    mu.r <- mod.r$fitted.values
-    Yhat.r <- family(mod.r)$linkfun(mu.r)
-    fam.r <- if (family(mod.r)$family == "binomial") "binomial" else "other"
-    sig2e.r <- pglmm_sig2e(y, mu.r, fam.r, family(mod.r)$link, sigma2_d)
-    SSE.resid.r <- sig2e.r/(var(Yhat.r) + sig2e.r)
+  as.numeric(s2)
+}
+
+# As for glmer, the variance of the fixed part is var(X beta). Including
+# the fitted random effects here would count their variation twice.
+pglmm_resid_fraction <- function(mod, y, sigma2_d) {
+  if (inherits(mod, "glm")) {
+    mu <- as.vector(mod$fitted.values)
+    eta <- as.vector(mod$linear.predictors)
+    fam <- family(mod)$family
+    link <- family(mod)$link
+    s2 <- 0
+  } else {
+    mu <- as.vector(mod$mu)
+    eta <- as.vector(mod$X %*% mod$B)
+    if (!is.null(mod$offset)) eta <- eta + as.vector(mod$offset)
+    fam <- mod$family
+    link <- pglmm_link(mod)
+    s2 <- if (inherits(mod, "pglmm_compare")) pglmm_compare_ranef_var(mod) else pglmm_ranef_var(mod)
   }
-  
-  R2_resid <- 1 - SSE.resid/SSE.resid.r
-  
-  return(as.numeric(R2_resid[1]))
+  sig2e <- pglmm_sig2e(y, mu, fam, link, sigma2_d)
+  sig2e / (var(eta) + s2 + sig2e)
 }
 
 R2_resid.binaryPGLMM <- function(mod = NULL, mod.r = NULL, sigma2_d = sigma2_d) {

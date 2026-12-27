@@ -277,6 +277,21 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
 
 # Helpers for models fitted by phyr::pglmm() and phyr::pglmm_compare() ----
 
+is_pglmm <- function(mod) {
+  inherits(mod, c("pglmm", "communityPGLMM", "pglmm_compare"))
+}
+
+pglmm_has_resid <- function(mod) {
+  is.null(mod$samp_var) &&
+    mod$family %in% c("gaussian", "binomial", "poisson", "nbinomial", "Gamma", "gamma")
+}
+
+pglmm_link <- function(mod) {
+  link <- attr(mod$family, "link")
+  if (!is.null(link)) return(link)
+  switch(mod$family, binomial = "logit", gaussian = "identity", "log")
+}
+
 # The response of a pglmm fit on the scale of mu: the proportion of successes
 # for binomial data with more than one trial (phyr stores the number of
 # successes in Y and the number of trials in size)
@@ -312,12 +327,14 @@ pglmm_null_model <- function(mod) {
 # binomial, Gamma) have the working residuals (y - mu) / mu.
 pglmm_sig2e <- function(y, mu, family, link, sigma2_d) {
   if (family == "binomial") {
-    if (link != "logit") stop("Binomial models should have a logit link function.")
-    return(switch(sigma2_d,
-      s2w = stats::var((y - mu) / (mu * (1 - mu))),
-      NS = pi^2 / 3,
-      rNS = 0.8768809 * pi^2 / 3
-    ))
+    if (sigma2_d == "s2w") {
+      g <- stats::make.link(link)
+      return(stats::var((y - mu) / g$mu.eta(g$linkfun(mu))))
+    }
+    if (link == "probit" && sigma2_d == "NS") return(1)
+    if (link != "logit") stop("Use sigma2_d = 's2w' for this link.")
+    if (sigma2_d == "NS") return(pi^2 / 3)
+    return(0.8768809 * pi^2 / 3)
   }
   if (link == "log") return(stats::var((y - mu) / mu))
   stop("There is no R2_resid method for this family and link.")
@@ -351,4 +368,47 @@ pglmm_compare_ranef_var <- function(mod) {
     d <- d / mean(d) * sf
   }
   as.numeric(exp(mean(log(s2.phy * d))) + s2.obs)
+}
+
+# Variance for an average level of each term, as in phyr. For slopes
+# multiply by the mean square of the covariate. The order of s2r followed
+# by s2n need not be that of random.effects or scale_factors.
+pglmm_ranef_var <- function(mod) {
+  s2 <- c(mod$s2r, mod$s2n)
+  re <- mod$random.effects
+  if (is.null(names(s2))) {
+    nested <- lengths(re) != 3
+    re <- c(re[!nested], re[nested])
+  } else {
+    re <- re[names(s2)]
+  }
+  if (length(re) != length(s2) || any(lengths(re) == 0)) {
+    stop("Cannot match the random terms to their variances.")
+  }
+  sf <- mod$scale_factors
+  if (is.null(sf)) {
+    # Older phyr models store the covariance matrices themselves.
+    sf <- vapply(re, function(term) {
+      V <- if (length(term) == 1) term[[1]] else term[[3]]
+      if (is.list(V)) V <- V[[1]]
+      if (is.null(V)) 1 else mean(diag(V))
+    }, numeric(1))
+  } else if (!is.null(names(s2))) {
+    sf <- sf[names(s2)]
+  }
+  s2 <- s2 * sf
+  mx2 <- vapply(re, function(term) {
+    if (length(term) == 1) 1 else mean(term[[1]]^2)
+  }, numeric(1))
+  v <- sum(s2 * mx2)
+
+  # A correlated intercept and slope contribute 2 cov(b0,b1) mean(x).
+  rho <- mod$spatial$cor
+  for (nm in names(rho)) {
+    slope <- sub("^1[+]", "", nm)
+    intercept <- sub("^[^|]*", "1", slope)
+    covar <- rho[[nm]] * sqrt(s2[[intercept]] * s2[[slope]])
+    v <- v + 2 * covar * mean(re[[slope]][[1]])
+  }
+  v
 }
