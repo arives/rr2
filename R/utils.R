@@ -155,20 +155,16 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
     mf <- model.frame(formula = formula, data = data)
     if (nrow(mf) != length(phy$tip.label)) 
         stop("Number of rows of the design matrix does not match with length of the tree.")
-    if (is.null(rownames(mf))) {
-        warning("No tip labels, order assumed to be the same as in the tree.\n")
-        data.names <- phy$tip.label
-    } else {
-        data.names <- rownames(mf)
-    }
-    .order <- match(data.names, phy$tip.label)  # do not name an object as a base function
-    if (sum(is.na(.order)) > 0) {
-        warning("Data names do not match with the tip labels.\n")
-        rownames(mf) <- data.names
-    } else {
-        tmp <- mf
+    if (anyDuplicated(phy$tip.label)) stop("The tree must have unique tip labels.")
+    idx <- match(phy$tip.label, rownames(mf))
+    if (anyNA(idx)) {
+        if (!identical(rownames(mf), as.character(seq_len(n)))) {
+            stop("Data row names must match the tip labels.")
+        }
+        warning("No tip labels in data, assuming rows are in tree order.")
         rownames(mf) <- phy$tip.label
-        mf[.order, ] <- tmp[1:nrow(tmp), ]
+    } else {
+        mf <- mf[idx, , drop = FALSE]
     }
     X <- model.matrix(attr(mf, "terms"), data = mf)
     y <- model.response(mf)
@@ -190,11 +186,12 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
         B.init <- t(matrix(glm(formula = formula, data = data, family = "binomial")$coefficients, 
             ncol = p))
     }
+    B.init <- matrix(B.init, ncol = 1)
     B <- B.init
     s2 <- s2.init
     b <- matrix(0, nrow = n)
     beta <- rbind(B, b)
-    mu <- exp(X %*% B)/(1 + exp(X %*% B))
+    mu <- stats::plogis(X %*% B)
     XX <- cbind(X, diag(1, nrow = n, ncol = n))
     C <- s2 * Vphy
     est.s2 <- s2
@@ -219,12 +216,12 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
             oldest.B.m <- est.B.m
             invW <- diag(as.vector((mu * (1 - mu))^-1))
             V <- invW + C
-            if (sum(is.infinite(V)) > 0 | rcond(V) < 10^-10) {
+            if (any(!is.finite(V)) || rcond(V) < 10^-10) {
                 rcondflag <- rcondflag + 1
                 B <- 0 * B.init + 0.001
                 b <- matrix(0, nrow = n)
                 beta <- rbind(B, b)
-                mu <- exp(X %*% B)/(1 + exp(X %*% B))
+                mu <- stats::plogis(X %*% B)
                 oldest.B.m <- matrix(10^6, nrow = length(est.B))
                 invW <- diag(as.vector((mu * (1 - mu))^-1))
                 V <- invW + C
@@ -236,7 +233,7 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
             B <- as.matrix(solve(denom, num))
             b <- C %*% invV %*% (Z - X %*% B)
             beta <- rbind(B, b)
-            mu <- exp(XX %*% beta)/(1 + exp(XX %*% beta))
+            mu <- stats::plogis(XX %*% beta)
             est.B.m <- B
         }
         H <- Z - X %*% B
@@ -262,7 +259,7 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
     B <- solve(denom, num)
     b <- C %*% invV %*% (Z - X %*% B)
     beta <- rbind(B, b)
-    mu <- exp(XX %*% beta)/(1 + exp(XX %*% beta))
+    mu <- stats::plogis(XX %*% beta)
     H <- Z - X %*% B
     B.cov <- solve(t(X) %*% invV %*% X)
     B.se <- as.matrix(diag(B.cov))^0.5
