@@ -43,3 +43,28 @@ test_that("phylogenetic binary simulators retain the original tip labels", {
     expect_silent(validate_pair(pair[[1]], pair[[2]]))
   }
 })
+
+test_that("GLS simulation covers independent and single-block residuals", {
+  d <- mtcars
+  m <- nlme::gls(mpg ~ wt, d, method = "ML")
+  set.seed(81)
+  y <- rnorm(nrow(d), fitted(m), sigma(m))
+  b <- R2_boot(m, nsim = 2, seed = 81, resid = FALSE)
+  expect_equal(b$draws[1, ], R2(lm(y ~ wt, d), resid = FALSE))
+  rho <- 0.3
+  g <- update(m, correlation = nlme::corAR1(rho, fixed = TRUE))
+  V <- rho^abs(outer(seq_len(nrow(d)), seq_len(nrow(d)), "-"))
+  set.seed(42)
+  expected <- fitted(g) + sigma(g) * drop(crossprod(chol(V), rnorm(nrow(d))))
+  set.seed(42)
+  expect_equal(response_generator(g, NULL)(), as.numeric(expected))
+})
+
+test_that("GLS refits stop if the original rows or predictors have changed", {
+  d <- mtcars
+  m <- nlme::gls(mpg ~ wt, d, method = "ML")
+  d$wt[3] <- 99
+  expect_error(R2_boot(m, nsim = 2, resid = FALSE), "predictors have changed")
+  d <- d[-1, ]
+  expect_error(R2_boot(m, nsim = 2, resid = FALSE), "original GLS data")
+})

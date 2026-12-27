@@ -45,3 +45,55 @@ test_that("phylogenetic GLMM bootstrap respects trial encodings and omitted rows
   expect_equal(pglmm_size(pair[[2]]), d$n[-5])
   expect_equal(R2_diagnostics(m, r)$method, "Laplace")
 })
+
+test_that("automatic phyr bootstrap requires an identifiable design and simulator", {
+  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  d <- family_example()
+  m <- suppressMessages(phyr::pglmm(counts ~ x + (1 | site), d, family = "poisson",
+                                    add.obs.re = FALSE, REML = FALSE))
+  bad <- m
+  bad$bayes <- TRUE
+  expect_error(pglmm_generator(bad), "Bayesian")
+  bad <- m
+  bad$prior.weights <- rep(2, nrow(d))
+  expect_error(pglmm_generator(bad), "weights")
+  bad <- m
+  bad$call <- NULL
+  expect_error(pglmm_refitter(bad), "stored formula")
+  bad <- m
+  bad$data <- bad$data[-1, ]
+  expect_error(pglmm_refitter(bad), "fitted rows")
+  bad <- m
+  bad$data$.rr2_y <- 0
+  expect_error(pglmm_refitter(bad), "Reserved")
+  bad <- m
+  bad$data$x[1] <- bad$data$x[1] + 1
+  expect_error(suppressMessages(pglmm_refitter(bad)(d$counts)), "design changed")
+})
+
+test_that("known sampling variances are preserved in both refits", {
+  skip_if_not("samp_var" %in% names(formals(phyr::pglmm)))
+  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  d <- family_example()
+  d$vi <- runif(nrow(d), 0.05, 0.2)
+  d$y <- d$x + rnorm(20)[d$site] + rnorm(nrow(d), sd = sqrt(d$vi + 0.3))
+  m <- phyr::pglmm(y ~ x + (1 | site), d, samp_var = vi, REML = FALSE)
+  r <- phyr::pglmm(y ~ 1 + (1 | site), d, samp_var = vi, REML = FALSE)
+  pair <- paired_refits(m, r, NULL)()
+  expect_equal(pair[[1]]$samp_var, m$samp_var)
+  expect_equal(pair[[2]]$samp_var, r$samp_var)
+  expect_message(ans <- R2(pair[[1]], pair[[2]]), "pglmm_heterogeneity")
+  expect_equal(names(ans), c("R2_lik", "R2_pred"))
+})
+
+test_that("bootstrap forwards the beta residual scale to both refits", {
+  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  d <- family_example()
+  m <- phyr::pglmm(b ~ x + (1 | site), d, family = "beta", REML = FALSE)
+  r <- phyr::pglmm(b ~ 1 + (1 | site), d, family = "beta", REML = FALSE)
+  b <- R2_boot(m, r, nsim = 2, seed = 52, sigma2_d = "delta")
+  d$b <- simulate(m, re.form = NA, seed = 52)[[1]]
+  mf <- phyr::pglmm(b ~ x + (1 | site), d, family = "beta", REML = FALSE)
+  rf <- phyr::pglmm(b ~ 1 + (1 | site), d, family = "beta", REML = FALSE)
+  expect_equal(b$draws[1, ], R2(mf, rf, sigma2_d = "delta"), tolerance = 1e-6)
+})

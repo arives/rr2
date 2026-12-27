@@ -54,3 +54,26 @@ test_that("mixed model bootstrap uses only fitted rows under na.exclude", {
   expect_equal(R2_boot(f, nsim = 3, seed = 2)$draws,
                R2_boot(update(f, na.action = na.omit), nsim = 3, seed = 2)$draws)
 })
+
+test_that("Poisson simulations use the fitted means including the offset", {
+  m <- glm(cyl ~ wt + offset(log(disp)), data = mtcars, family = poisson())
+  set.seed(12)
+  y <- rpois(nrow(mtcars), fitted(m))
+  expected <- R2(glm(y ~ wt + offset(log(disp)), data = mtcars, family = poisson()))
+  expect_equal(R2_boot(m, nsim = 2, seed = 12)$draws[1, ], expected)
+})
+
+test_that("zero-weight rows cannot affect Gaussian bootstrap draws", {
+  d <- transform(mtcars, w = as.numeric(cyl != 4))
+  m <- lm(mpg ~ wt, d, weights = w)
+  r <- lm(mpg ~ wt, d[d$w > 0, ])
+  expect_equal(R2_boot(m, nsim = 3, seed = 12)$draws, R2_boot(r, nsim = 3, seed = 12)$draws)
+})
+
+test_that("unsupported response simulation fails before running bootstraps", {
+  q <- glm(am ~ wt, data = mtcars, family = quasibinomial())
+  expect_error(R2_boot(q, nsim = 2, lik = FALSE, resid = FALSE), "simulator")
+  b <- glm(am ~ wt, data = mtcars, family = binomial())
+  b$prior.weights[1] <- 0.5
+  expect_error(response_generator(b, NULL), "integers")
+})
