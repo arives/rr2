@@ -1,0 +1,112 @@
+#' Bootstrap confidence intervals for total or partial R2
+#'
+#' Simulate a response from the full fitted model, refit both models to
+#' that same response, and repeat the original R2 comparison.
+#' @inheritParams R2
+#' @param nsim Number of bootstrap replicates, at least two.
+#' @param level Confidence level between zero and one.
+#' @param seed Optional integer seed. If supplied, restore the caller's
+#'   random number state on exit.
+#' @param ... Arguments passed to \code{\link{R2}} for the original fits and
+#'   each replicate, such as \code{sigma2_d}, \code{lik}, \code{resid} or
+#'   \code{pred}.
+#' @param bootstrap Optional function of \code{(mod, mod.r)} returning a list
+#'   of two refitted models for one simulated response, in the same order.
+#'   Return \code{NULL} as the second element for an automatic baseline.
+#'   Use this to specify a different simulation or refitting procedure.
+#' @return A list with \code{intervals} (estimate, percentile limits and
+#'   number of finite draws by measure), \code{draws} (one row per attempt),
+#'   \code{failures} and \code{warnings} (messages indexed by attempt),
+#'   \code{level} and \code{nsim}. Failed estimates are \code{NA}. Limits
+#'   require at least two finite estimates.
+#' @details This is a parametric bootstrap conditional on the fitted design.
+#'   Mixed models draw new random effects. Each replicate re-estimates the
+#'   full and reduced parameters, including any automatic baseline.
+#'   Percentile intervals are approximate and can have poor coverage near a
+#'   boundary. Inspect failures and warnings before interpreting them.
+#'   Use many replicates for inference. The example uses few for speed.
+#' @examples
+#' m <- lm(mpg ~ wt + hp, data = mtcars)
+#' R2_boot(m, update(m, . ~ wt), nsim = 20, seed = 7)$intervals
+#' @seealso \code{\link{R2}}, \code{\link{R2_compare}}
+#' @export
+R2_boot <- function(mod, mod.r = NULL, nsim = 999, level = 0.95, seed = NULL,
+                    phy = NULL, ..., bootstrap = NULL) {
+  if (!is.numeric(nsim) || length(nsim) != 1 || !is.finite(nsim) ||
+      nsim < 2 || nsim != floor(nsim)) stop("nsim must be an integer of at least two.")
+  if (!is.numeric(level) || length(level) != 1 || !is.finite(level) ||
+      level <= 0 || level >= 1) stop("level must be between zero and one.")
+  if (!is.null(seed)) {
+    old <- get0(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+    on.exit(if (is.null(old)) {
+      if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+        rm(".Random.seed", envir = .GlobalEnv)
+      }
+    } else assign(".Random.seed", old, envir = .GlobalEnv))
+    set.seed(seed)
+  }
+  estimate <- R2(mod, mod.r, phy = phy, ...)
+  if (!length(estimate) || any(!is.finite(estimate))) {
+    stop("Choose measures with finite estimates in the original comparison.")
+  }
+  if (is.null(bootstrap)) {
+    draw <- paired_refits(mod, mod.r, phy)
+  } else {
+    if (!is.function(bootstrap)) stop("bootstrap must be a function.")
+    draw <- function() bootstrap(mod, mod.r)
+  }
+
+  draws <- matrix(NA_real_, nsim, length(estimate), dimnames = list(NULL, names(estimate)))
+  failures <- warnings <- rep(NA_character_, nsim)
+  for (i in seq_len(nsim)) {
+    notes <- character()
+    result <- tryCatch(withCallingHandlers({
+      fits <- draw()
+      if (!is.list(fits) || length(fits) != 2 || is.null(fits[[1]]) ||
+          is.null(fits[[2]]) != is.null(mod.r)) {
+        stop("Return both refits in a list, preserving the baseline.")
+      }
+      for (fit in fits) check_refit(fit)
+      ans <- R2(fits[[1]], fits[[2]], phy = phy, ...)
+      ans[names(estimate)]
+    }, warning = function(w) {
+      notes <<- c(notes, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }, message = function(m) invokeRestart("muffleMessage")), error = identity)
+    if (length(notes)) warnings[i] <- paste(unique(notes), collapse = "\n")
+    if (inherits(result, "error")) {
+      failures[i] <- conditionMessage(result)
+    } else {
+      ok <- is.finite(result)
+      draws[i, ok] <- result[ok]
+      if (!all(ok)) failures[i] <- paste("Unavailable or non-finite", paste(names(estimate)[!ok], collapse = ", "))
+    }
+  }
+  used <- colSums(is.finite(draws))
+  if (!any(used > 0)) stop("All bootstrap attempts failed. First failure: ", failures[1])
+  if (any(used < nsim) || any(!is.na(warnings))) {
+    warning(sum(!is.na(failures)), " of ", nsim, " attempts had failed estimates and ",
+            sum(!is.na(warnings)), " generated warnings. Inspect failures and warnings.")
+  }
+  limits <- vapply(seq_along(estimate), function(j) {
+    if (used[j] < 2) return(c(NA_real_, NA_real_))
+    quantile(draws[, j], c(1 - level, 1 + level) / 2, na.rm = TRUE, names = FALSE)
+  }, numeric(2))
+  intervals <- data.frame(measure = names(estimate), estimate = as.numeric(estimate),
+                          lower = limits[1, ], upper = limits[2, ], used = unname(used),
+                          stringsAsFactors = FALSE)
+  list(intervals = intervals, draws = draws, failures = failures, warnings = warnings,
+       level = level, nsim = nsim)
+}
+
+check_refit <- function(m) {
+  if (is.null(m)) return(invisible(NULL))
+  if (inherits(m, "glm") && !isTRUE(m$converged)) stop("GLM did not converge.")
+  if (inherits(m, "merMod")) {
+    conv <- m@optinfo$conv
+    if (any(c(conv$opt, conv$lme4$code) != 0)) stop("Mixed model did not converge.")
+  }
+  if (is_pglmm(m) && any(m$convcode != 0)) stop("pglmm did not converge.")
+  if (inherits(m, "phyloglm") && m$convergence != 0) stop("phyloglm did not converge.")
+  if (inherits(m, "binaryPGLMM") && m$convergeflag != "converged") stop("binaryPGLMM did not converge.")
+}
