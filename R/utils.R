@@ -457,8 +457,9 @@ pglmm_reduced <- function(mod, mod.r) {
   n <- nrow(mod$X)
   if (length(y) != n) stop("mod and mod.r must use the same observations.")
   idx <- seq_len(n)
-  if (!is.null(rownames(mod$X)) && setequal(rownames(mod$X), rows)) {
+  if (!is.null(rownames(mod$X)) && !is.null(rows)) {
     idx <- match(rownames(mod$X), rows)
+    if (anyNA(idx) || anyDuplicated(idx)) stop("mod and mod.r must use the same observations.")
   }
   same <- function(x, z, default = 1) {
     value <- function(a) if (is.null(a)) rep(default, n) else rep_len(as.numeric(a), n)

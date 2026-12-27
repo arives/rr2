@@ -95,6 +95,10 @@ test_that("reduced models must use compatible responses, families and trials", {
   m <- q(phyr::pglmm_compare(cbind(k, nk) ~ x, data = dc, family = "binomial", phy = phy, REML = FALSE))
   r <- glm(cbind(k, nk) ~ 1, data = dc, family = binomial())
   expect_equal(q(R2(m, r)), q(R2(m)))
+  other <- dc
+  rownames(other)[1] <- "unknown"
+  expect_error(R2_pred(m, glm(cbind(k, nk) ~ 1, data = other, family = binomial())),
+               "same observations")
   expect_error(R2_resid(m, glm(y ~ 1, data = dc, family = poisson())), "family")
   expect_error(R2_pred(m, glm(cbind(k, nk) ~ 1, data = dc[-1, ], family = binomial())), "observations")
   expect_error(R2_pred(m, glm(cbind(nk, k) ~ 1, data = dc, family = binomial())), "response")
