@@ -80,3 +80,24 @@ as_lmer <- function(m) {
   }
   m
 }
+
+validate_pair <- function(mod, mod.r) {
+  if (is_pglmm(mod)) {
+    if (!is.null(mod.r)) pglmm_reduced(mod, mod.r)
+    return(invisible(NULL))
+  }
+  mod <- as_lmer(mod)
+  mod.r <- as_lmer(mod.r)
+  allowed <- switch(class(mod)[1], lm = "lm", glm = "glm",
+                    lmerMod = c("lmerMod", "lm"), glmerMod = c("glmerMod", "glm"),
+                    phylolm = c("phylolm", "lm"), gls = c("gls", "lm"),
+                    phyloglm = c("phyloglm", "glm"), binaryPGLMM = c("binaryPGLMM", "glm"))
+  if (is.null(allowed)) stop("Unsupported model class for mod.")
+  if (is.null(mod.r)) return(invisible(NULL))
+  if (!class(mod.r)[1] %in% allowed) stop("mod.r must be class ", paste(allowed, collapse = " or "), ".")
+  if (inherits(mod, c("glm", "glmerMod")) &&
+      (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link)) {
+    stop("mod and mod.r must have the same family and link.")
+  }
+  check_comparison(mod, mod.r)
+}

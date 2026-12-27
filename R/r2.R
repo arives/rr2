@@ -326,55 +326,17 @@ R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "
     
     sigma2_d <- match.arg(sigma2_d)
     
-    # phyloglm only has a R2_lik method.
-    if (any(class(mod) %in% "phyloglm")) {
-        resid <- FALSE
-        pred <- FALSE
-        message("Models of class phyloglm only have a R2_lik method.")
-    }
-    
-    # binaryPGLMM does not have a R2_lik method.
-    if (any(class(mod) %in% "binaryPGLMM") & lik == TRUE) {
-        lik <- FALSE
-        message("Models of class binaryPGLMM do not have a R2_lik method.")
-    }
-    
-    if (lik) {
-      problem <- likelihood_problem(mod)
-      if (is.null(problem)) problem <- likelihood_problem(mod.r)
-      if (is.null(problem) && is_pglmm(mod) && is.null(mod.r) && !pglmm_has_null(mod)) {
-        problem <- "Supply mod.r for R2_lik of this pglmm model."
-      }
-      if (!is.null(problem)) {
-        message(problem)
-        lik <- FALSE
-      }
-    }
-    if (resid && inherits(mod, c("glm", "glmerMod")) &&
-        !family(mod)$family %in% c("binomial", "poisson")) {
-      message("R2_resid for glm and glmer requires a binomial or Poisson model.")
-      resid <- FALSE
-    }
-    if (is_pglmm(mod)) {
-      if (resid) {
-        problem <- pglmm_resid_problem(mod, mod.r)
-        if (!is.null(problem)) {
-          message(problem)
-          resid <- FALSE
-        }
-      }
-      if (is.null(mod.r) && (lik || resid) && pglmm_has_null(mod)) mod.r <- pglmm_null_model(mod)
+    problems <- measure_problems(mod, mod.r)
+    requested <- as.logical(c(lik, resid, pred))
+    for (reason in unique(problems[requested & !is.na(problems)])) message(reason)
+    use <- requested & is.na(problems)
+    lik <- use[1]
+    resid <- use[2]
+    pred <- use[3]
+    if (is_pglmm(mod) && is.null(mod.r) && (lik || resid) && pglmm_has_null(mod)) {
+      mod.r <- pglmm_null_model(mod)
     }
 
-    # gls does not have a R2_resid method
-    if (any(class(mod) %in% c("gls")) && 
-        !any(class(mod$modelStruct$corStruct) %in% 
-             c("corBrownian", "corMartins", "corGrafen", "corPagel", "corBlomberg")) && 
-        (resid == TRUE)) {
-      message("Models of class gls that are not phylogenetic do not have a R2_resid method.")
-      resid <- FALSE
-    }
-    
     out <- rep(NA, 3)
     names(out) <- c("R2_lik", "R2_resid", "R2_pred")
     if (lik) 
