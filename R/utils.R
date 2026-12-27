@@ -311,7 +311,8 @@ pglmm_has_null <- function(mod) {
 pglmm_link <- function(mod) {
   link <- attr(mod$family, "link")
   if (!is.null(link)) return(link)
-  switch(mod$family, binomial = , beta = , betabinomial = "logit",
+  switch(mod$family, binomial = , beta = , betabinomial = ,
+         zeroinflated.binomial = , zeroinflatedbinomial1 = "logit",
          gaussian = "identity", "log")
 }
 
@@ -354,13 +355,38 @@ pglmm_constant_baseline <- function(mod) {
   is.null(o) || all(o == o[1])
 }
 
+# Older Bayesian fits use INLA family names.
+pglmm_zi_family <- function(mod) {
+  switch(mod$family,
+         zeroinflated.poisson = , zeroinflatedpoisson1 = "poisson",
+         zeroinflated.nbinomial = , zeroinflatednbinomial1 = "nbinomial",
+         zeroinflated.binomial = , zeroinflatedbinomial1 = "binomial",
+         NULL)
+}
+
+pglmm_extended_resid <- function(mod) {
+  is_pglmm(mod) && (mod$family %in% c("beta", "betabinomial") || !is.null(pglmm_zi_family(mod)))
+}
+
 pglmm_resid_problem <- function(mod, mod.r) {
   if (pglmm_has_null(mod)) return(NULL)
   if (!is.null(mod$samp_var)) {
     return("R2_resid is unavailable for models with known sampling variances.")
   }
-  if (!mod$family %in% c("beta", "betabinomial")) {
+  if (!pglmm_extended_resid(mod)) {
     return("There is no R2_resid method for this pglmm model.")
+  }
+  for (m in list(mod, mod.r)) {
+    if (!is_pglmm(m) || is.null(pglmm_zi_family(m))) next
+    # A fitted zero coefficient does not turn a varying model into a
+    # constant one. Check the specification as well as the probabilities.
+    zi <- m[["zi"]]
+    if (!is.null(m$ziformula) || length(zi) > 1) {
+      return("R2_resid requires constant zero inflation in both models.")
+    }
+    if (length(zi) != 1 || !is.finite(zi) || zi < 0 || zi >= 1) {
+      return("R2_resid requires a zero-inflation probability in [0, 1).")
+    }
   }
   if (is.null(mod.r) && !pglmm_constant_baseline(mod)) {
     return("Supply mod.r for R2_resid with a varying offset.")

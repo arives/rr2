@@ -159,7 +159,7 @@ test_that("zero-inflated predictions use the response mean", {
                      add.obs.re = FALSE, REML = FALSE))
   expected <- 1 - var(d$y - (1 - m$zi) * as.vector(m$mu)) / var(d$y)
   expect_equal(R2_pred(m), expected)
-  expect_equal(q(R2(m)), c(R2_pred = expected))
+  expect_equal(q(R2(m)), c(R2_resid = R2_resid(m), R2_pred = expected))
   expect_equal(R2_lik(m, m), 0)
 })
 

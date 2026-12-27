@@ -224,7 +224,7 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS", 
     }
     
     sigma2_d <- match.arg(sigma2_d)
-    if (sigma2_d == "delta" && (!is_pglmm(mod) || pglmm_has_null(mod))) {
+    if (sigma2_d == "delta" && !pglmm_extended_resid(mod)) {
       stop("The delta approximation is unavailable for this model.")
     }
 
@@ -505,7 +505,7 @@ glm_resid_fraction <- function(mod, sigma2_d) {
     link <- pglmm_link(mod)
     s2 <- if (inherits(mod, "pglmm_compare")) pglmm_compare_ranef_var(mod) else pglmm_ranef_var(mod)
   }
-  if (is_pglmm(mod) && !pglmm_has_null(mod)) {
+  if (pglmm_extended_resid(mod)) {
     sig2e <- pglmm_sig2e(mod, y, mu, sigma2_d)
   } else {
     sig2e <- glm_sig2e(y, mu, fam, link, sigma2_d)
@@ -521,20 +521,41 @@ pglmm_sig2e <- function(mod, y, mu, sigma2_d) {
   if (!sigma2_d %in% c("s2w", "delta")) {
     stop("Use sigma2_d = 's2w' or 'delta' for this family.")
   }
-  derivative <- mu * (1 - mu)
+  # mu is the conditional mean (a probability for grouped binomial
+  # data). With constant zero inflation the overall mean and its
+  # derivative with respect to the linear predictor both scale by q.
+  base <- pglmm_zi_family(mod)
+  q <- if (is.null(base)) 1 else 1 - mod$zi
+  derivative <- if (pglmm_link(mod) == "logit") mu * (1 - mu) else mu
   if (any(!is.finite(derivative) | derivative <= 0)) {
     stop("The fitted mean is on the boundary. Cannot compute R2_resid.")
   }
-  if (sigma2_d == "s2w") return(var((y - mu) / derivative))
+  if (sigma2_d == "s2w") return(var((y - q * mu) / (q * derivative)))
 
-  phi <- mod$phi
-  if (length(phi) != 1 || is.na(phi) || phi <= 0) stop("A positive precision phi is required.")
-  # For beta-binomial proportions, write the multiplier as
-  # (1 + (n - 1) / (1 + phi)) / n to include the binomial limit phi = Inf.
-  scale <- 1 / (1 + phi)
-  if (mod$family == "betabinomial") {
-    n <- pglmm_size(mod)
-    scale <- (1 + (n - 1) * scale) / n
+  if (is.null(base)) {
+    phi <- mod$phi
+    if (length(phi) != 1 || is.na(phi) || phi <= 0) stop("A positive precision phi is required.")
+    # For beta-binomial proportions this form includes the binomial
+    # limit phi = Inf.
+    scale <- 1 / (1 + phi)
+    if (mod$family == "betabinomial") {
+      n <- pglmm_size(mod)
+      scale <- (1 + (n - 1) * scale) / n
+    }
+    delta <- scale / derivative
+  } else {
+    # The variance of the mixture is q Var(Y | component) + q (1-q) mu^2.
+    # Divide by (q * derivative)^2 before taking the geometric mean.
+    delta <- switch(base,
+      poisson = 1 / mu,
+      nbinomial = {
+        theta <- mod$theta
+        if (length(theta) != 1 || is.na(theta) || theta <= 0) stop("A positive theta is required.")
+        1 / mu + 1 / theta
+      },
+      binomial = 1 / (pglmm_size(mod) * derivative)
+    )
+    delta <- (delta + mod$zi * (mu / derivative)^2) / q
   }
-  exp(mean(log(scale / derivative)))
+  exp(mean(log(delta)))
 }
