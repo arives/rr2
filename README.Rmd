@@ -75,15 +75,46 @@ Keep the same row names, response, link and trial counts across fits.
 library(rr2)
 cars <- na.omit(mtcars[c("mpg", "wt", "hp")])
 fit <- lm(mpg ~ wt + hp, data = cars)
-reduced <- list(weight = update(fit, . ~ . - wt),
+reduced <- list(total = NULL,
+                weight = update(fit, . ~ . - wt),
                 horsepower = update(fit, . ~ . - hp))
-t(vapply(reduced, function(r) R2(fit, r), R2(fit)))
+R2_compare(fit, reduced)
 ```
 
-Each row names the predictor removed. For ordinary unweighted least
+The first row gives total R². The remaining rows name the predictors
+removed. For ordinary unweighted least
 squares with an intercept, all three columns agree. With correlated
 observations, the same comparison can give different answers for fit,
 residual variation and prediction.
+
+## Checking a comparison
+
+`R2_diagnostics()` reports the sample size, fitting methods, baseline and
+which measures are available. To include these columns in the comparison
+table, set `diagnostics = TRUE`. The example below uses a REML fit so that
+you can see why likelihood R² is unavailable.
+
+```{r diagnostics}
+restricted <- nlme::gls(mpg ~ wt + hp, data = cars, method = "REML")
+R2_diagnostics(restricted)
+```
+
+## Bootstrap confidence intervals
+
+`R2_boot()` simulates one response from the full model per replicate and
+refits both models to that response. It keeps the observed predictors,
+grouping structure and tree fixed. For mixed models it draws fresh random
+effects. Omit the reduced model for total R².
+
+```{r bootstrap}
+b <- R2_boot(fit, reduced$weight, nsim = 999, seed = 42)
+b$intervals
+```
+
+The limits are percentile intervals. Check `used` against `nsim` and
+inspect `b$failures` and `b$warnings` if fits are unstable. Near a boundary,
+such as a variance close to zero, percentile intervals can have poor
+coverage. See `?R2_boot` for model requirements and custom refits.
 
 ## Community models with phyr
 
@@ -101,9 +132,14 @@ full <- phyr::pglmm(y ~ temp + (1 | sp) + (1 | site), dat, REML = FALSE)
 no.temp <- phyr::pglmm(y ~ (1 | sp) + (1 | site), dat, REML = FALSE)
 no.site <- phyr::pglmm(y ~ temp + (1 | sp), dat, REML = FALSE)
 
-R2(full)
-R2(full, no.temp)
-R2(full, no.site)
+R2_compare(full, list(total = NULL, temperature = no.temp, site = no.site))
+```
+
+With a version of phyr that stores the fitting call and can simulate new
+random effects, use the same two models for a partial R² interval.
+
+```{r community-bootstrap, eval=FALSE}
+R2_boot(full, no.temp, nsim = 999, seed = 42)$intervals
 ```
 
 Temperature varies only among sites in this example. The site intercepts can

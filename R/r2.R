@@ -71,6 +71,9 @@
 #' @param pred Whether to calculate R2_pred; default is TRUE.
 #' @param ... Additional arguments for `R2_pred()`. `gaussian.pred = "tip_rm"` or `gaussian.pred = "nearest_node"`.
 #' @return A named numeric vector of the available R2s requested.
+#' @seealso \code{\link{R2_compare}} for multiple baselines,
+#'   \code{\link{R2_diagnostics}} for availability and
+#'   \code{\link{R2_boot}} for confidence intervals.
 #' @author Daijiang Li and Anthony R. Ives
 #' @references Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028
 #' 

@@ -31,8 +31,8 @@ variance and correlation structures of \code{gls} fits may differ.}
 \item{seed}{Optional integer seed. If supplied, restore the caller's
 random number state on exit.}
 
-\item{phy}{Phylogeny of class \code{phylo}, required for prediction and
-residual R2 of \code{phylolm} models.}
+\item{phy}{Fitted tree for \code{phylolm} and logistic \code{phyloglm}
+simulations. Use the same tree for the full and reduced fits.}
 
 \item{...}{Arguments passed to \code{\link{R2}} for the original fits and
 each replicate, such as \code{sigma2_d}, \code{lik}, \code{resid} or
@@ -61,6 +61,31 @@ This is a parametric bootstrap conditional on the fitted design.
   Percentile intervals are approximate and can have poor coverage near a
   boundary. Inspect failures and warnings before interpreting them.
   Use many replicates for inference. The example uses few for speed.
+
+\strong{Automatic refits.} For \code{lm} and \code{glm} the design,
+  offset and positive prior weights are kept. Binomial weights count
+  trials. Gaussian simulations use the fitted residual standard deviation.
+  Other GLMs need a family simulator. For \code{lmer} and \code{glmer},
+  use unconditional simulations and \code{lme4::refit}.
+
+  For \code{phylolm} and \code{gls}, Gaussian draws use the fitted
+  covariance. Logistic \code{phyloglm} uses \code{phylolm::rbinTrait}.
+  For \code{binaryPGLMM} each draw includes a new phylogenetic effect.
+  Keep the original data for \code{gls} and any objects referenced by
+  the fitting calls available and unchanged.
+
+  Formula-based frequentist phyr fits require stored calls and
+  \code{simulate(mod, re.form = NA)} support. For binomial models,
+  counts and proportions with trial weights can be used together.
+  Supply \code{bootstrap} for other non-Gaussian phyr prior weights,
+  custom random-effect lists or Bayesian fits. A parametric bootstrap
+  confidence interval and a Bayesian posterior interval have different
+  interpretations.
+
+  With a custom function, simulate once per call and preserve row names
+  and the design in both refits. Errors and detected nonconvergence
+  exclude the replicate. Finite estimates from fits with warnings are
+  retained. The function stops if every attempt fails.
 }
 \examples{
 m <- lm(mpg ~ wt + hp, data = mtcars)

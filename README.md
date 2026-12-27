@@ -74,19 +74,65 @@ across fits.
 library(rr2)
 cars <- na.omit(mtcars[c("mpg", "wt", "hp")])
 fit <- lm(mpg ~ wt + hp, data = cars)
-reduced <- list(weight = update(fit, . ~ . - wt),
+reduced <- list(total = NULL,
+                weight = update(fit, . ~ . - wt),
                 horsepower = update(fit, . ~ . - hp))
-t(vapply(reduced, function(r) R2(fit, r), R2(fit)))
+R2_compare(fit, reduced)
 ```
 
-    ##               R2_lik  R2_resid   R2_pred
-    ## weight     0.5643088 0.5643088 0.5643088
-    ## horsepower 0.2992009 0.2992009 0.2992009
+    ##   comparison    R2_lik  R2_resid   R2_pred
+    ## 1      total 0.8267855 0.8267855 0.8267855
+    ## 2     weight 0.5643088 0.5643088 0.5643088
+    ## 3 horsepower 0.2992009 0.2992009 0.2992009
 
-Each row names the predictor removed. For ordinary unweighted least
-squares with an intercept, all three columns agree. With correlated
-observations, the same comparison can give different answers for fit,
-residual variation and prediction.
+The first row gives total R². The remaining rows name the predictors
+removed. For ordinary unweighted least squares with an intercept, all
+three columns agree. With correlated observations, the same comparison
+can give different answers for fit, residual variation and prediction.
+
+## Checking a comparison
+
+`R2_diagnostics()` reports the sample size, fitting methods, baseline
+and which measures are available. To include these columns in the
+comparison table, set `diagnostics = TRUE`. The example below uses a
+REML fit so that you can see why likelihood R² is unavailable.
+
+``` r
+restricted <- nlme::gls(mpg ~ wt + hp, data = cars, method = "REML")
+R2_diagnostics(restricted)
+```
+
+    ##    n model method  baseline reduced_model reduced_method
+    ## 1 32   gls   REML automatic            lm             ML
+    ##                                        lik_status
+    ## 1 Refit gls models with method = 'ML' for R2_lik.
+    ##                                                                   resid_status
+    ## 1 Models of class gls that are not phylogenetic do not have a R2_resid method.
+    ##   pred_status
+    ## 1   available
+
+## Bootstrap confidence intervals
+
+`R2_boot()` simulates one response from the full model per replicate and
+refits both models to that response. It keeps the observed predictors,
+grouping structure and tree fixed. For mixed models it draws fresh
+random effects. Omit the reduced model for total R².
+
+``` r
+b <- R2_boot(fit, reduced$weight, nsim = 999, seed = 42)
+b$intervals
+```
+
+    ##    measure  estimate     lower     upper used
+    ## 1   R2_lik 0.5643088 0.3587854 0.7460988  999
+    ## 2 R2_resid 0.5643088 0.3587854 0.7460988  999
+    ## 3  R2_pred 0.5643088 0.3587854 0.7460988  999
+
+The limits are percentile intervals. Check `used` against `nsim` and
+inspect `b$failures` and `b$warnings` if fits are unstable. Near a
+boundary, such as a variance close to zero, percentile intervals can
+have poor coverage. See `?R2_boot` for model requirements and custom
+refits.
 
 ## Community models with phyr
 
@@ -105,25 +151,20 @@ full <- phyr::pglmm(y ~ temp + (1 | sp) + (1 | site), dat, REML = FALSE)
 no.temp <- phyr::pglmm(y ~ (1 | sp) + (1 | site), dat, REML = FALSE)
 no.site <- phyr::pglmm(y ~ temp + (1 | sp), dat, REML = FALSE)
 
-R2(full)
+R2_compare(full, list(total = NULL, temperature = no.temp, site = no.site))
 ```
 
-    ##    R2_lik  R2_resid   R2_pred
-    ## 0.6945324 0.8258288 0.7907848
+    ##    comparison     R2_lik      R2_resid     R2_pred
+    ## 1       total 0.69453245  8.258288e-01 0.790784817
+    ## 2 temperature 0.02435898 -2.433591e-05 0.001444254
+    ## 3        site 0.42793100  5.778202e-01 0.539744689
+
+With a version of phyr that stores the fitting call and can simulate new
+random effects, use the same two models for a partial R² interval.
 
 ``` r
-R2(full, no.temp)
+R2_boot(full, no.temp, nsim = 999, seed = 42)$intervals
 ```
-
-    ##        R2_lik      R2_resid       R2_pred
-    ##  2.435898e-02 -2.433591e-05  1.444254e-03
-
-``` r
-R2(full, no.site)
-```
-
-    ##    R2_lik  R2_resid   R2_pred
-    ## 0.4279310 0.5778202 0.5397447
 
 Temperature varies only among sites in this example. The site intercepts
 can absorb much of that variation when temperature is removed. This
