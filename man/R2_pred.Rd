@@ -11,7 +11,8 @@ R2_pred(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NULL)
 except \code{phyloglm}.}
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
-For phyr models, use the same family, link, weights and numbers of trials.}
+Use the same family, link, prior weights and numbers of trials. The
+variance and correlation structures of \code{gls} fits may differ.}
 
 \item{gaussian.pred}{Prediction method for Gaussian phyr models.
 The default \code{"tip_rm"} predicts each residual from the remaining
@@ -33,13 +34,17 @@ For full and reduced predictions on the response scale,
 \deqn{R^2_{pred} = 1 - var(y - \hat y_f)/var(y - \hat y_r).}
 With a constant intercept-only prediction the denominator is \eqn{var(y)}.
 For grouped binomial data, compare proportions with fitted probabilities.
+For \code{lm} and \code{glm}, omit zero-weight rows. Positive weights
+affect the fitted model and each retained row contributes one error.
 For zero-inflated phyr models the predicted mean includes the probability
 of an extra zero. Non-Gaussian phyr models use fitted means.
 
 For \code{phylolm}, \code{gls} and Gaussian phyr models with
 \code{gaussian.pred = "tip_rm"}, each residual is predicted conditionally
 on the others using the fitted covariance matrix. The parameters are
-estimated from the full data. Use independent validation to assess
+estimated from the full data. For \code{phylolm} the covariance includes
+the shared root edge, OU tip multipliers and independent measurement
+variance when present. Use independent validation to assess
 prediction for new sites or species.
 }
 \examples{

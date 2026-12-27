@@ -12,7 +12,8 @@ R2_lik(mod = NULL, mod.r = NULL)
 \code{pglmm} or \code{pglmm_compare}.}
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
-For phyr models, use the same family, link, weights and numbers of trials.}
+Use the same family, link, prior weights and numbers of trials. The
+variance and correlation structures of \code{gls} fits may differ.}
 }
 \value{
 A numeric likelihood-based R2.
@@ -25,11 +26,20 @@ an R2 based on the likelihood of the fitted model.
 The likelihood-based R2 compares the full and reduced log-likelihoods
 for the same \eqn{n} observations.
 \deqn{R^2 = 1 - \exp[-2(\ell_f - \ell_r)/n]}
-For \code{glmer}, \code{phyloglm} and discrete phyr models, divide this
-value by \eqn{1-\exp(2\ell_r/n)} following Nagelkerke (1991).
-Gaussian, Gamma and beta densities may exceed one, so the correction
-does not apply. For a reduced Gamma GLM, the shape is estimated by
-maximum likelihood.
+For discrete responses, including binomial and Poisson GLMs, divide
+by \eqn{1-\exp(2\ell_r/n)} following Nagelkerke (1991) and Ives (2019).
+For a partial R2 the denominator uses the supplied reduced model.
+Continuous densities can exceed one, so Gaussian, Gamma and beta models
+use the unscaled expression. For Gamma GLMs the common shape is estimated
+by maximum likelihood. For \code{lm} and \code{glm}, \eqn{n} counts
+rows of positive weight, including one row per nonempty binomial group.
+
+Use \code{method = "ML"} for \code{gls} and \code{REML = FALSE}
+for \code{phylolm} and \code{lmer}. Restricted \code{lmer} fits are
+refitted by maximum likelihood for this measure only. A quasi-likelihood
+GLM or \code{phyloglm(method = "poisson_GEE")} has no likelihood R2.
+For logistic \code{phyloglm} fits at the upper alpha bound, rr2 uses
+an independent binomial GLM for that fit and warns.
 
 Fit both phyr models with \code{REML = FALSE}. For non-Gaussian models
 use \code{method = "Laplace"} in a version of phyr that provides it.

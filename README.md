@@ -48,12 +48,45 @@ the phylogeny as `phy` for residual and prediction R².
 
 | Model | Likelihood | Residual | Prediction |
 |----|----|----|----|
-| `lm`, `lmer`, `phylolm` | Yes | Yes | Yes |
-| `glm`, `glmer` | Yes | Binomial and Poisson | Yes |
-| `gls` | Yes | Phylogenetic | Yes |
+| `lm`, `lmer`, `lmerTest::lmer` | Yes | Yes | Yes |
+| `phylolm` | ML | Yes | Yes |
+| `glm`, `glmer` | Requires likelihood | Binomial and Poisson | Yes |
+| `gls` | ML | Phylogenetic | Yes |
 | `rr2::binaryPGLMM` | No | Yes | Yes |
-| `phyloglm` | Yes | No | No |
+| `phyloglm` | Logistic only | No | No |
 | `phyr::pglmm`, `phyr::pglmm_compare` | ML | See below | Yes |
+
+For likelihood R², use `method = "ML"` with `gls` and `REML = FALSE`
+with `lmer`, `phylolm` and `pglmm`. For `lmer`, rr2 refits restricted
+models by ML for likelihood R² only. Discrete responses use Ives’s
+Nagelkerke correction based on the reduced log-likelihood. Continuous
+responses use the ordinary likelihood ratio transformation. See
+`?R2_lik`.
+
+## Comparing several reduced models
+
+Choose the observations before fitting either model. Dropping a
+predictor with missing values can otherwise bring extra rows into the
+reduced fit. Keep the same row names, response, link and trial counts
+across fits.
+
+``` r
+library(rr2)
+cars <- na.omit(mtcars[c("mpg", "wt", "hp")])
+fit <- lm(mpg ~ wt + hp, data = cars)
+reduced <- list(weight = update(fit, . ~ . - wt),
+                horsepower = update(fit, . ~ . - hp))
+t(vapply(reduced, function(r) R2(fit, r), R2(fit)))
+```
+
+    ##               R2_lik  R2_resid   R2_pred
+    ## weight     0.5643088 0.5643088 0.5643088
+    ## horsepower 0.2992009 0.2992009 0.2992009
+
+Each row names the predictor removed. For ordinary unweighted least
+squares with an intercept, all three columns agree. With correlated
+observations, the same comparison can give different answers for fit,
+residual variation and prediction.
 
 ## Community models with phyr
 
@@ -326,6 +359,12 @@ R2_resid(mod = z.f.glmm, mod.r = z.v.glmm, sigma2_d = "rNS")
 
 ## PGLS
 
+Use the tree from the fit. Extra tips are dropped to match the retained
+observations. For OU models on non-ultrametric trees, residual R² uses
+the total length of the transformed tree before tip multipliers.
+Prediction R² uses the fitted covariance, including those multipliers
+and measurement error. See `?R2_resid` for the scaling convention.
+
 ``` r
 z.f.pgls <- phylolm::phylolm(y_pgls ~ x_trait, phy = phy, data = d, model = "lambda")
 z.v.lm <- lm(y_pgls ~ x_trait, data = d)
@@ -335,14 +374,14 @@ R2(mod = z.f.pgls, mod.r = z.v.lm, phy = phy)
 ```
 
     ##    R2_lik  R2_resid   R2_pred
-    ## 0.3826794 0.4854626 0.4599149
+    ## 0.3826794 0.4854590 0.4599150
 
 ``` r
 R2(mod = z.f.pgls, phy = phy)
 ```
 
     ##    R2_lik  R2_resid   R2_pred
-    ## 0.8825674 0.9021198 0.8972599
+    ## 0.8825674 0.9021191 0.8972599
 
 ``` r
 # This also works for models fit with nlme::gls()
@@ -454,11 +493,11 @@ R2(z.f, z.r1)
 
 It is also possible to estimate the “contribution” of correlation
 structures in the model. For the above example, we can replace the
-phylogeny with a star phylogeny and then compare the R² values of the
-two models.
+phylogeny with a nearly star-shaped phylogeny and then compare the R²
+values of the two models.
 
 ``` r
-# see the first chunk R code for the build of phy.x, a star phylogeny
+# see the first chunk R code for the build of phy.x, a nearly star-shaped phylogeny
 z.r3 <- phylolm::phyloglm(y_phy_binary ~ x1 + x2, data = d, start.alpha = 1, phy = phy.x)
 R2(z.f, z.r3)
 ```

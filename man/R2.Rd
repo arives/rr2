@@ -21,7 +21,8 @@ R2(
 \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.}
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
-For phyr models, use the same family, link, weights and numbers of trials.}
+Use the same family, link, prior weights and numbers of trials. The
+variance and correlation structures of \code{gls} fits may differ.}
 
 \item{phy}{Phylogeny of class \code{phylo}, required for prediction and
 residual R2 of \code{phylolm} models.}
@@ -53,6 +54,11 @@ Omit \code{mod.r} for total R2. To measure the partial contribution
 of a predictor or random effect, refit the model without that term on the
 same observations. Each partial R2 depends on its reduced model. The partial
 values need not add up to the total and can be negative.
+
+Fit both models on a common set of complete cases and retain their row
+names. Removing a predictor can otherwise restore observations that had
+missing values. Use maximum likelihood when comparing fixed effects.
+See \code{\link{R2_lik}} for restrictions on likelihood comparisons.
 
 For Gaussian, binomial, Poisson, negative binomial and Gamma phyr fits,
 the automatic reduced model retains the offset, weights and link and
@@ -138,8 +144,8 @@ for(t in 2:n) d$e[t] <- ar1*d$e[t-1] + rnorm(1)
 b1 <- 1
 d$y <- b1 * d$x + d$e
 
-z.f <- gls(y ~ x + u, correlation = corAR1(form = ~1 | u), data = d)
-z.x <- gls(y ~ 1, correlation = corAR1(form = ~1 | u), data = d)
+z.f <- gls(y ~ x + u, correlation = corAR1(form = ~1 | u), data = d, method = "ML")
+z.x <- gls(y ~ 1, correlation = corAR1(form = ~1 | u), data = d, method = "ML")
 z.ar <- lm(y ~ x + u, data = d)
 
 R2(z.f, z.x)
@@ -192,8 +198,8 @@ R2(z.f, z.x)
 R2(z.f, z.v)
 R2(z.f)
 
-# But note that you need to define weights for gls() with non-ultrametric trees;
-# if not, you will get a error from R2_resid,  "Matrix is not block-diagonal"
+# Recover the covariance on a non-ultrametric tree by specifying
+# the tip variances in addition to the correlation structure.
 
 phy.nu <- rtree(n = n)
 # Generate random data

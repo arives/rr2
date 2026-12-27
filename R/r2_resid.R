@@ -27,6 +27,19 @@
 #' \code{pglmm_compare} models add the scaled phylogenetic variance to the
 #' independent residual variance. Only \code{phylolm} needs \code{phy}.
 #'
+#' For \code{phylolm}, count any shared root edge once and add independent
+#' measurement variance after scaling. For OU models the variance on the
+#' transformed tree is the fitted diffusion variance divided by
+#' \eqn{2\alpha}. On a non-ultrametric OU tree the total length refers
+#' to the branch lengths returned by \code{phylolm::transf.branch.lengths}
+#' before its tip multipliers. This is a scaling convention. Prediction R2
+#' uses the full covariance including the multipliers.
+#'
+#' A phylogenetic \code{gls} covariance must correspond to a tree.
+#' For non-ultrametric Brownian trees specify the tip variances using
+#' \code{nlme::varFixed}. An independent reduced \code{gls} or \code{lm}
+#' uses the mean fitted marginal variance across the observations.
+#'
 #' \strong{Generalized mixed models.} For GLMs, GLMMs and non-Gaussian
 #' PGLMMs use the fraction
 #' \deqn{S = \sigma_d^2 / (\sigma_x^2 + \sigma_b^2 + \sigma_d^2).}
@@ -186,8 +199,7 @@
 #' R2_resid(z.f, z.v)
 #' R2_resid(z.f)
 #' 
-#' # But note that you need to define weights for gls() with non-ultrametric trees;
-#' # if not, you will get a error "Matrix is not block-diagonal"
+#' # Specify tip variances to recover the covariance on a non-ultrametric tree.
 #' 
 #' phy.nu <- rtree(n = n)
 #' 

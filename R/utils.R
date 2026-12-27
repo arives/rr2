@@ -20,7 +20,7 @@ inv.logit <- function(x) {
 #'
 #' @param mod A linear regression model.
 #' @param mod.r A reduced model based on \code{mod}.
-#' @return R2 value between 0 and 1.
+#' @return Partial R2. It can be negative if the reduced fit has a smaller residual sum of squares.
 #' @export
 partialR2 <- function(mod, mod.r) {
     check_comparison(mod, mod.r)
@@ -65,7 +65,9 @@ partialR2adj <- function(mod, df.f = stats::df.residual(mod),
 #' 
 #' @param phylolmMod A fitted phylolm model.
 #' @param phy A phylogeny with class 'phylo'.
-#' @return A transformed phylogeny.
+#' @return A transformed phylogeny restricted to the tips in the fit.
+#'   For non-ultrametric OU models the tree alone excludes the tip
+#'   multipliers used for prediction. Measurement error is also separate.
 #' @export
 #' 
 transf_phy <- function(phylolmMod, phy) {
@@ -104,7 +106,9 @@ phylolm_transform <- function(m, phy) {
 #' Fitting phylogenetic generalized linear models for binary data (0 and 1).
 #'
 #' @param formula Regression formula.
-#' @param data Data frame to fit the model with.
+#' @param data Data frame with one row per tip. Use tip labels as row
+#'   names. With default sequential row names, tree order is assumed
+#'   when these names do not match the labels.
 #' @param phy Phylogenetic tree of type phylo with branch lengths.
 #' @param s2.init Initial variance values for random terms, default is 0.1.
 #' @param B.init Initial coefficient values for fixed terms, if not provided, will use those from \code{lm}.

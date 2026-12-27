@@ -18,7 +18,9 @@ binaryPGLMM(
 \arguments{
 \item{formula}{Regression formula.}
 
-\item{data}{Data frame to fit the model with.}
+\item{data}{Data frame with one row per tip. Use tip labels as row
+names. With default sequential row names, tree order is assumed
+when these names do not match the labels.}
 
 \item{phy}{Phylogenetic tree of type phylo with branch lengths.}
 

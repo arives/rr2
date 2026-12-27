@@ -12,7 +12,7 @@ partialR2(mod, mod.r)
 \item{mod.r}{A reduced model based on \code{mod}.}
 }
 \value{
-R2 value between 0 and 1.
+Partial R2. It can be negative if the reduced fit has a smaller residual sum of squares.
 }
 \description{
 Get partial R2 by comparing a model and its reduced model.

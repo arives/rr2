@@ -12,7 +12,9 @@ transf_phy(phylolmMod, phy)
 \item{phy}{A phylogeny with class 'phylo'.}
 }
 \value{
-A transformed phylogeny.
+A transformed phylogeny restricted to the tips in the fit.
+  For non-ultrametric OU models the tree alone excludes the tip
+  multipliers used for prediction. Measurement error is also separate.
 }
 \description{
 Using a fitted phylolm model to transform branch lengths of a phylogeny

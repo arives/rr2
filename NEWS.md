@@ -1,5 +1,11 @@
 # rr2 (development version)
 
+* **Results can change.** Binomial and Poisson GLMs now use the same discrete likelihood correction as GLMMs. Continuous GLMMs use the unscaled likelihood ratio. Gamma GLM comparisons estimate the shape by maximum likelihood.
+* `R2_lik()` rejects REML fits from `gls` and `phylolm`, quasi-likelihood GLMs and Poisson GEE fits. `R2()` skips unavailable measures with a message. Logistic `phyloglm` fallback fits preserve the reduced model's tip order.
+* Comparisons check the fitted observations, responses and trial counts. Zero-weight rows and empty binomial groups are excluded for `lm` and `glm`. Current `lmerTest` fits work as full and reduced models.
+* Corrected early burst and OU transformations, measurement error and tip matching for `phylolm`. Changes of time units no longer alter OU residual R2. Phylogenetic GLS residual R2 now handles reordered tips and independent reduced fits.
+* `binaryPGLMM()` checks tip labels and handles extreme starting logits without overflow.
+
 * Extended `R2_resid()` to beta, beta-binomial and constant zero-inflated Poisson, negative binomial and binomial models in phyr. The default uses working residuals. These families also support `sigma2_d = "delta"`. Supply a reduced fit for varying offsets or likelihood R2.
 
 * Added `R2_resid()` for Gaussian, binomial, Poisson, negative binomial and Gamma community models fitted by `phyr::pglmm()`. Random slopes, correlated intercepts and slopes, nested terms and observation-level variances are included for non-Gaussian models.
