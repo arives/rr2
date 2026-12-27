@@ -92,9 +92,9 @@ R2(full, no.site)
     ##    R2_lik  R2_resid   R2_pred
     ## 0.4279310 0.5778202 0.5397447
 
-Temperature varies only among sites in this example. The site intercepts can
-absorb much of that variation when temperature is removed. This explains why
-the partial residual R² for temperature is close to zero.
+Temperature varies only among sites in this example. The site intercepts
+can absorb much of that variation when temperature is removed. This
+explains why the partial residual R² for temperature is close to zero.
 
 - Use `REML = FALSE` and, for non-Gaussian likelihood comparisons, a
   phyr version that supports `method = "Laplace"`. `R2()` skips
@@ -104,15 +104,62 @@ the partial residual R² for temperature is close to zero.
   support residual R². The default reduced model retains the offset,
   weights, binomial trial counts and link. Use the same observations in
   both fits.
-- For beta, beta-binomial, zero-inflated or known sampling variance
-  models, supply a reduced model for likelihood R². Prediction R² can
-  use a constant baseline without an offset. Residual R² is unavailable
-  for these fits.
+- For beta, beta-binomial, zero-inflated and known sampling variance
+  models, supply a reduced model for likelihood R² or when the offset
+  varies.
 - Gaussian predictions default to `gaussian.pred = "tip_rm"`, predicting
   each residual from the others. For fitted values conditional on random
   effects use `gaussian.pred = "nearest_node"`. Non-Gaussian models use
   fitted response means. Assess generalization to new sites or species
   with independent validation.
+
+### Beta, beta-binomial and zero-inflated responses
+
+The following extensions use the same partial R² comparison as the other
+families. The default `sigma2_d = "s2w"` estimates residual variation
+from the observed working residuals. Use `"delta"` to approximate it
+from the fitted distribution, including its dispersion. Both methods use
+proportions for grouped binomial data. See `?R2_resid` for the formulas.
+
+``` r
+dat$cover <- plogis(dat$y)
+cover <- phyr::pglmm(cover ~ temp + (1 | sp) + (1 | site), dat,
+                     family = "beta", REML = FALSE)
+R2_resid(cover)
+```
+
+    ## [1] 0.832402
+
+``` r
+R2_resid(cover, sigma2_d = "delta")
+```
+
+    ## [1] 0.7824911
+
+For constant zero inflation, both methods include structural zeros in
+the mean of the response. This applies to Poisson, negative binomial and
+binomial models. When zero inflation varies with covariates, `R2()`
+skips residual R². Use `R2_pred()` to evaluate the combined predictions.
+
+### Explained heterogeneity in meta-regression
+
+Call `R2_het(full, reduced)` separately for Gaussian phyr fits with
+known sampling variances. Keep the random effects and sampling variances
+the same in both fits to assess the contribution of moderators.
+
+``` r
+dat$vi <- rep(c(0.1, 0.2), length.out = nrow(dat))
+meta <- phyr::pglmm(y ~ temp + (1 | sp) + (1 | site), dat, samp_var = vi)
+base <- phyr::pglmm(y ~ 1 + (1 | sp) + (1 | site), dat, samp_var = vi)
+R2_het(meta, base)
+```
+
+    ## [1] 0.09210235
+
+In this example, adding temperature reduced estimated heterogeneity by
+about 9%. Known sampling error is excluded from both totals. The estimate
+can be negative when heterogeneity increases, and the ratio is undefined
+if the reduced model has zero estimated heterogeneity.
 
 # Other regression models
 

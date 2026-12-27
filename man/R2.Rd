@@ -8,7 +8,7 @@ R2(
   mod = NULL,
   mod.r = NULL,
   phy = NULL,
-  sigma2_d = c("s2w", "NS", "rNS"),
+  sigma2_d = c("s2w", "NS", "rNS", "delta"),
   lik = TRUE,
   resid = TRUE,
   pred = TRUE,
@@ -26,7 +26,11 @@ For phyr models, use the same family, link, weights and numbers of trials.}
 \item{phy}{Phylogeny of class \code{phylo}, required for prediction and
 residual R2 of \code{phylolm} models.}
 
-\item{sigma2_d}{Distribution-specific variance \eqn{\sigma^2_d}{sigma2d} (see Details) used in \code{R2_resid()}. For binomial GLMs, GLMMs and PGLMMs with logit link functions, options are c('s2w', 'NS', 'rNS'). For binomial GLMs, GLMMs and PGLMMs with probit link functions, options are c('s2w', 'NS'). Other families use 's2w'.}
+\item{sigma2_d}{Distribution-specific variance used by \code{\link{R2_resid}}.
+The default \code{"s2w"} uses working residuals. For binomial logit models
+alternatives are \code{"NS"} and \code{"rNS"}, and for binomial probit
+models \code{"NS"}. Beta, beta-binomial and constant zero-inflation phyr
+models also support \code{"delta"}.}
 
 \item{lik}{Whether to calculate R2_lik; default is TRUE.}
 
@@ -50,14 +54,17 @@ of a predictor or random effect, refit the model without that term on the
 same observations. Each partial R2 depends on its reduced model. The partial
 values need not add up to the total and can be negative.
 
-For \code{phyr::pglmm()} and \code{phyr::pglmm_compare()}, the default
-comparison uses an intercept, the original offset, weights and link, and
-no random effects. Gaussian, binomial, Poisson, negative binomial and Gamma
-models have all three measures when fitted by maximum likelihood.
-\code{R2()} omits unavailable measures with a message. For beta, beta-binomial,
-zero-inflated and known sampling variance models, supply a reduced model
-for likelihood comparisons. Prediction R2 can use a constant baseline when
-there is no offset. Residual R2 is unavailable for these models.
+For Gaussian, binomial, Poisson, negative binomial and Gamma phyr fits,
+the automatic reduced model retains the offset, weights and link and
+has an intercept and no random effects. \code{R2()} omits unavailable
+measures with a message.
+
+For beta, beta-binomial, zero-inflated and known sampling variance models,
+supply a reduced model for likelihood comparisons or when the offset varies.
+Otherwise a constant baseline suffices for prediction R2 and, when available,
+residual R2. Zero inflation must be constant in both fits for residual R2.
+For known sampling variances use \code{\link{R2_het}} separately to measure
+the reduction in estimated heterogeneity.
 
 For Bayesian phyr fits, residual and prediction R2 use the fitted
 posterior summaries. They do not give posterior intervals for R2.

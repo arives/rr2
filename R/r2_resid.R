@@ -8,7 +8,6 @@
 #'   \code{pglmm}, \code{pglmm_compare} or \code{rr2::binaryPGLMM}.
 #'   GLMs and \code{glmer} models must use the binomial or Poisson family.
 #' @inheritParams R2
-#' @param sigma2_d Distribution-specific variance \eqn{\sigma^2_d}{sigma2d} (see Details). For binomial GLMs, GLMMs and PGLMMs with logit link functions, options are c('s2w', 'NS', 'rNS'). For binomial GLMs, GLMMs and PGLMMs with probit link functions, options are c('s2w', 'NS'). Other families use 's2w'.
 #' @return A numeric residual R2.
 #' @export
 #'
@@ -49,7 +48,35 @@
 #' uses \eqn{\pi^2/3} and \code{"rNS"} uses \eqn{0.8768809\pi^2/3}.
 #' For probit, \code{"NS"} uses one. Use \code{"s2w"} for complementary
 #' log-log links and for Poisson, negative binomial and Gamma phyr fits.
-#' See \code{\link{R2}} for limitations by family.
+#'
+#' \strong{Extensions for phyr models.} Beta, beta-binomial and constant
+#' zero-inflation fits extend the working-residual approach of Ives (2019).
+#' For each observation let \eqn{m} be the response mean and \eqn{D} its
+#' derivative with respect to the conditional linear predictor. Use
+#' proportions for grouped responses. The default \code{"s2w"} uses the
+#' sample variance of \eqn{(y-m)/D}. The optional \code{"delta"} takes the
+#' geometric mean across observations of \eqn{Var(Y)/D^2}, a first-order
+#' approximation using the fitted distribution. Use the same method for
+#' the full and reduced models. Neither choice assigns a separate share of
+#' explained variance to dispersion or to extra zeros.
+#'
+#' For beta and beta-binomial models with logit link, \eqn{D=m(1-m)}.
+#' The conditional variance for beta data is \eqn{D/(1+\phi)}, where
+#' \eqn{\phi} is the fitted precision. For beta-binomial proportions,
+#' multiply this variance by \eqn{(n+\phi)/n} for \eqn{n} trials.
+#'
+#' For zero-inflated Poisson, negative binomial or binomial models, let
+#' \eqn{q} be one minus the constant probability of an extra zero, and
+#' \eqn{u} and \eqn{V} the mean and variance of the conditional distribution.
+#' Then \eqn{m=qu} and \eqn{Var(Y)=qV+q(1-q)u^2}. For counts with log link,
+#' \eqn{D=qu}. For binomial proportions with logit link, \eqn{D=qu(1-u)}.
+#' Models with a separate predictor for zero inflation have no common
+#' single-predictor scale here. Use \code{\link{R2_pred}} or, for maximum
+#' likelihood fits, \code{\link{R2_lik}} with an explicit reduced model.
+#'
+#' With a constant baseline the reduced residual fraction is one. These
+#' families require an explicit reduced fit when the offset varies.
+#' For Gaussian models with known sampling variances use \code{\link{R2_het}}.
 #'
 #' @examples 
 #' library(ape)
@@ -105,6 +132,14 @@
 #' m <- pglmm(y.lmm ~ x1 + x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
 #' m.r <- pglmm(y.lmm ~ x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
 #' R2_resid(m, m.r)
+#'
+#' # Beta regression with a site intercept in versions of phyr with beta models
+#' if (utils::packageVersion("phyr") >= "1.9.9") {
+#'   d$b <- plogis(d$y.glmm + d$x1 + d$x2)
+#'   m <- pglmm(b ~ x1 + (1 | u1), data = d, family = "beta", REML = FALSE)
+#'   R2_resid(m)
+#'   R2_resid(m, sigma2_d = "delta")
+#' }
 #'
 #' # PGLS with a single fixed effect ----
 #' n <- 100
