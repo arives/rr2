@@ -1,14 +1,5 @@
-context("residual R2 for additional phyr families")
-
-set.seed(107)
-d <- data.frame(site = factor(rep(1:20, each = 8)), x = rnorm(160))
-eta <- 0.6 * d$x + rnorm(20, sd = 0.7)[d$site]
-p <- plogis(eta)
-d$b <- rbeta(nrow(d), 8 * p, 8 * (1 - p))
-d$n <- rep(3:10, 20)
-d$k <- rbinom(nrow(d), d$n, d$b)
-
 test_that("beta and beta-binomial residuals are on the logit scale", {
+  d <- family_example()
   skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
   for (fam in c("beta", "betabinomial")) {
     beta <- fam == "beta"
@@ -42,6 +33,7 @@ test_that("beta and beta-binomial residuals are on the logit scale", {
 })
 
 test_that("varying offsets require an explicit baseline for beta models", {
+  d <- family_example()
   skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
   m <- phyr::pglmm(b ~ offset(x) + (1 | site), d, family = "beta", REML = FALSE)
   expect_error(R2_resid(m), "varying offset")
@@ -49,12 +41,8 @@ test_that("varying offsets require an explicit baseline for beta models", {
   expect_error(R2_resid(lm(b ~ x, d), sigma2_d = "delta"), "unavailable")
 })
 
-d$counts <- rpois(nrow(d), exp(0.8 + eta))
-d$nb <- rnbinom(nrow(d), mu = exp(1 + eta), size = 3)
-zeros <- runif(nrow(d)) < 0.3
-d[zeros, c("counts", "nb", "k")] <- 0
-
 test_that("constant zero inflation uses the mixture mean and variance", {
+  d <- family_example(zero_inflated = TRUE)
   skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
   for (fam in c("poisson", "nbinomial", "binomial")) {
     f <- switch(fam, poisson = counts ~ x + (1 | site), nbinomial = nb ~ x + (1 | site),
@@ -88,6 +76,7 @@ test_that("constant zero inflation uses the mixture mean and variance", {
 })
 
 test_that("varying zero inflation is excluded in either position", {
+  d <- family_example(zero_inflated = TRUE)
   skip_if_not("ziformula" %in% names(formals(phyr::pglmm)))
   fit <- function(z) suppressMessages(phyr::pglmm(counts ~ x + (1 | site), d,
                                                   family = "poisson", ziformula = z,
@@ -102,9 +91,38 @@ test_that("varying zero inflation is excluded in either position", {
 })
 
 test_that("beta-binomial trial weights and two-column counts agree", {
+  d <- family_example(zero_inflated = TRUE)
   skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
   m <- phyr::pglmm(cbind(k, n - k) ~ x + (1 | site), d, family = "betabinomial", REML = FALSE)
   r <- phyr::pglmm(k / n ~ x + (1 | site), d, family = "betabinomial", weights = n, REML = FALSE)
   expect_equal(R2_resid(m, r), 0, tolerance = 1e-6)
   expect_equal(R2_resid(m, r, sigma2_d = "delta"), 0, tolerance = 1e-6)
+})
+
+test_that("delta variances require interior means and valid dispersion", {
+  m <- list(family = "beta", phi = 5)
+  for (mu in c(0, 1, NA_real_, Inf)) {
+    expect_error(pglmm_sig2e(m, 0.5, mu, "delta"), "boundary")
+  }
+  for (bad in list(NULL, NA_real_, 0, -1)) {
+    m$phi <- bad
+    expect_error(pglmm_sig2e(m, 0.5, 0.5, "delta"), "positive precision")
+    zi <- list(family = "zeroinflated.nbinomial", theta = bad, zi = 0.3)
+    expect_error(pglmm_sig2e(zi, 1, 2, "delta"), "positive theta")
+  }
+  zi$theta <- Inf
+  expect_equal(pglmm_sig2e(zi, 1, 2, "delta"), (1 / 2 + 0.3) / 0.7)
+})
+
+test_that("negative binomial likelihood uses a re-estimated baseline and its offset", {
+  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  d <- transform(family_example(), o = x / 4)
+  m <- suppressMessages(phyr::pglmm(nb ~ x + offset(o) + (1 | site), d,
+                                    family = "nbinomial", REML = FALSE, add.obs.re = FALSE))
+  r <- MASS::glm.nb(nb ~ 1 + offset(o), d)
+  expect_equal(R2(m), R2(m, r), tolerance = 1e-6)
+  ll <- as.numeric(logLik(r))
+  expect_equal(R2_lik(m), (1 - exp(2 * (ll - as.numeric(m$logLik)) / nrow(d))) /
+                 (1 - exp(2 * ll / nrow(d))), tolerance = 1e-6)
+  expect_equal(R2_diagnostics(m)$reduced_model, "glm.nb")
 })
