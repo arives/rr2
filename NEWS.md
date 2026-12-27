@@ -13,6 +13,7 @@
 * Extended `R2_resid()` to beta, beta-binomial and constant zero-inflated Poisson, negative binomial and binomial models in phyr. The default uses working residuals. These families also support `sigma2_d = "delta"`. Supply a reduced fit for varying offsets or likelihood R2.
 
 * Added `R2_resid()` for Gaussian, binomial, Poisson, negative binomial and Gamma community models fitted by `phyr::pglmm()`. Random slopes, correlated intercepts and slopes, nested terms and observation-level variances are included for non-Gaussian models.
+* Gaussian `pglmm_compare()` residual R2 now uses the fitted covariance scale even when older versions of phyr stored the original tree. This can change results for saved fits.
 * Fixed double counting of random variation in non-Gaussian `pglmm_compare()` and `binaryPGLMM()` models. This can change existing residual R2 values.
 * The phyr methods check that full and reduced models use compatible observations, responses, weights, trials, links and families. Automatic reduced fits retain offsets, weights and links. Zero-inflated predictions include the probability of an extra zero.
 * **Change in behavior:** `R2_lik()` now rejects REML, PQL and Bayesian phyr comparisons. `R2()` reports which measures it skips. Likelihood R2 for Gamma and beta models is invariant to the units of the response.

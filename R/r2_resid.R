@@ -350,7 +350,19 @@ pglmm_resid_var <- function(mod) {
   if (isTRUE(mod$REML)) warning("The model was fitted with REML.")
   s2 <- as.numeric(mod$s2resid)
   if (inherits(mod, "pglmm_compare")) {
-    s2 <- s2 + mod$s2n[1] * sum(mod$phy$edge.length) / nrow(mod$X)
+    phy <- mod$phy
+    total <- sum(phy$edge.length)
+    # Some phyr versions store the input tree, others the standardized
+    # tree. In both cases match the mean tip depth to the fitted covariance.
+    scale <- if (length(mod$scale_factors)) mod$scale_factors[[1]]
+    if (is.null(scale) && length(mod$vcv.phy) && !is.null(mod$vcv.phy[[1]])) {
+      scale <- mean(diag(as.matrix(mod$vcv.phy[[1]])))
+    }
+    if (!is.null(scale)) {
+      depth <- ape::node.depth.edgelength(phy)[seq_along(phy$tip.label)]
+      total <- total * (scale / mean(depth))
+    }
+    s2 <- s2 + mod$s2n[1] * total / nrow(mod$X)
   }
   as.numeric(s2)
 }

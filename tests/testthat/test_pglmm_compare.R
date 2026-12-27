@@ -74,15 +74,20 @@ test_that("R2_lik rejects working and restricted likelihoods in either model", {
 })
 
 test_that("Gaussian comparative R2 uses the fitted covariance in tip order", {
-  skip_if_not(utils::packageVersion("phyr") >= "1.4.0")
+  skip_if_not("standardize_cov" %in% names(formals(phyr::pglmm_compare)))
   ex <- tree_example()
   d <- ex$data
   d$y <- d$y + rnorm(nrow(d), sd = 0.12)
-  m <- phyr::pglmm_compare(y ~ x, data = d, phy = ex$phy, REML = FALSE)
+  m <- phyr::pglmm_compare(y ~ x, data = d, phy = ex$phy, REML = FALSE,
+                            standardize_cov = "diag")
   tips <- rownames(m$X)
   y <- d[tips, "y"]
   r <- y - drop(m$X %*% m$B)
-  V <- as.numeric(m$s2n[1]) * ape::vcv(m$phy)[tips, tips]
+  # Build the standardized covariance from the original tree, independently
+  # of how a particular phyr version stores the fitted tree.
+  C <- ape::vcv(ex$phy)[tips, tips]
+  scale <- 1 / mean(diag(C))
+  V <- as.numeric(m$s2n[1]) * scale * C
   A <- V + diag(as.numeric(m$s2resid), nrow(V))
   expected <- 1 - var(tip_errors(A, r)) / var(y)
   conditional <- 1 - var(drop(r - V %*% solve(A, r))) / var(y)
@@ -90,6 +95,11 @@ test_that("Gaussian comparative R2 uses the fitted covariance in tip order", {
   expect_equal(R2_pred(m, gaussian.pred = "nearest_node"), conditional, tolerance = 1e-6)
   expect_equal(R2_compare(m, list(total = NULL), gaussian.pred = "nearest_node")$R2_pred,
                conditional, tolerance = 1e-6)
-  scaled <- m$s2resid + m$s2n[1] * sum(m$phy$edge.length) / length(y)
-  expect_equal(R2_resid(m), unname(1 - scaled / mean((y - mean(y))^2)))
+  scaled <- m$s2resid + m$s2n[1] * scale * sum(ex$phy$edge.length) / length(y)
+  expected <- unname(1 - scaled / mean((y - mean(y))^2))
+  expect_equal(R2_resid(m), expected)
+  legacy <- m
+  legacy$phy <- ex$phy
+  expect_equal(R2_resid(legacy), expected)
+  expect_equal(R2_resid(m, legacy), 0)
 })

@@ -71,3 +71,20 @@ test_that("legacy INLA fits recover trials and the correct zero-inflation family
   m$family <- "zeroinflatednbinomial1"
   expect_equal(pglmm_zi_family(m), "nbinomial")
 })
+
+test_that("Gaussian comparative residuals use the fitted scale for any tree units", {
+  phy <- ape::read.tree(text = "((a:1,b:2):1,c:1);")
+  # Mean tip depth = 2, total length = 5. This target scale is neither
+  # the original depth nor the unit mean diagonal.
+  m <- structure(list(phy = phy, X = matrix(1, 3, 1), s2resid = 0.7, s2n = 2,
+                      scale_factors = c("1|sp__" = 1.5)), class = "pglmm_compare")
+  expected <- 0.7 + 2 * (1.5 / 2) * 5 / 3
+  expect_equal(pglmm_resid_var(m), expected)
+  m$phy$edge.length <- 100 * phy$edge.length
+  expect_equal(pglmm_resid_var(m), expected)
+  m$scale_factors <- NULL
+  m$vcv.phy <- list(ape::vcv(phy) * 1.5 / 2)
+  expect_equal(pglmm_resid_var(m), expected)
+  m$vcv.phy <- NULL
+  expect_equal(pglmm_resid_var(m), 0.7 + 2 * 500 / 3)
+})
