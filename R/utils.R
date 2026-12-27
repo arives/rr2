@@ -332,6 +332,20 @@ pglmm_response <- function(mod) {
   y
 }
 
+# Sparse Bayesian fits keep fitted means in a one-column data frame and
+# the offset in the fixed-effects formula.
+pglmm_mu <- function(mod) {
+  if (is.data.frame(mod$mu)) mod$mu[[1]] else as.vector(mod$mu)
+}
+
+pglmm_offset <- function(mod) {
+  if (!is.null(mod$offset)) return(as.vector(mod$offset))
+  if (isTRUE(mod$bayes) && !is.null(attr(stats::terms(mod$formula), "offset"))) {
+    return(stats::model.offset(model.frame(mod$formula, data = mod$data)))
+  }
+  NULL
+}
+
 pglmm_has_null <- pglmm_has_resid
 
 # Keep the link, offset and weights of the full model in the null model.
@@ -339,10 +353,11 @@ pglmm_has_null <- pglmm_has_resid
 pglmm_null_model <- function(mod) {
   if (!pglmm_has_null(mod)) stop("Supply mod.r for this pglmm model.")
   y <- as.vector(mod$Y)
+  names(y) <- rownames(mod$X)
   fam <- mod$family
   w <- mod$prior.weights
   if (is.null(w) || pglmm_trials(mod)) w <- rep(1, length(y))
-  o <- mod$offset
+  o <- pglmm_offset(mod)
   if (is.null(o)) o <- rep(0, length(y))
   if (fam == "gaussian") return(stats::lm(y ~ 1, weights = w, offset = o))
   if (fam == "nbinomial") {
@@ -481,14 +496,26 @@ pglmm_ranef_var <- function(mod) {
   } else {
     re <- re[names(s2)]
   }
-  if (length(re) != length(s2) || any(lengths(re) == 0)) {
-    stop("Cannot match the random terms to their variances.")
+  if (length(re) != length(s2)) stop("Cannot match the random terms to their variances.")
+  # Sparse INLA fits keep empty entries in random.effects. Recover
+  # slope covariates from the parsed terms and the data used for the fit.
+  if (!is.null(mod$bayes_sparse)) {
+    x <- lapply(names(s2), function(nm) {
+      lhs <- mod$re_terms[[nm]]$lhs
+      if (nm == "1|obs" || identical(lhs, "1")) return(1)
+      if (is.null(lhs) || is.null(mod$data[[lhs]])) stop("Missing covariate for random term ", nm)
+      mod$data[[lhs]]
+    })
+    names(x) <- names(s2)
+  } else {
+    if (any(lengths(re) == 0)) stop("Cannot match the random terms to their variances.")
+    x <- lapply(re, function(term) if (length(term) == 1) 1 else term[[1]])
   }
   sf <- mod$scale_factors
   if (is.null(sf)) {
     # Older phyr models store the covariance matrices themselves.
     sf <- vapply(re, function(term) {
-      V <- if (length(term) == 1) term[[1]] else term[[3]]
+      V <- term[[min(length(term), 3)]]
       if (is.list(V)) V <- V[[1]]
       if (is.null(V)) 1 else mean(diag(V))
     }, numeric(1))
@@ -496,9 +523,7 @@ pglmm_ranef_var <- function(mod) {
     sf <- sf[names(s2)]
   }
   s2 <- s2 * sf
-  mx2 <- vapply(re, function(term) {
-    if (length(term) == 1) 1 else mean(term[[1]]^2)
-  }, numeric(1))
+  mx2 <- vapply(x, function(z) mean(z^2), numeric(1))
   v <- sum(s2 * mx2)
 
   # A correlated intercept and slope contribute 2 cov(b0,b1) mean(x).
@@ -507,7 +532,7 @@ pglmm_ranef_var <- function(mod) {
     slope <- sub("^1[+]", "", nm)
     intercept <- sub("^[^|]*", "1", slope)
     covar <- rho[[nm]] * sqrt(s2[[intercept]] * s2[[slope]])
-    v <- v + 2 * covar * mean(re[[slope]][[1]])
+    v <- v + 2 * covar * mean(x[[slope]])
   }
   v
 }

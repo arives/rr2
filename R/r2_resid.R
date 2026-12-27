@@ -494,9 +494,10 @@ glm_resid_fraction <- function(mod, sigma2_d) {
     s2 <- 0
   } else {
     y <- pglmm_response(mod)
-    mu <- as.vector(mod$mu)
+    mu <- pglmm_mu(mod)
     eta <- as.vector(mod$X %*% mod$B)
-    if (!is.null(mod$offset)) eta <- eta + as.vector(mod$offset)
+    o <- pglmm_offset(mod)
+    if (!is.null(o)) eta <- eta + o
     fam <- mod$family
     link <- pglmm_link(mod)
     s2 <- if (inherits(mod, "pglmm_compare")) pglmm_compare_ranef_var(mod) else pglmm_ranef_var(mod)

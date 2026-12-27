@@ -162,3 +162,22 @@ test_that("zero-inflated predictions use the response mean", {
   expect_equal(q(R2(m)), c(R2_pred = expected))
   expect_equal(R2_lik(m, m), 0)
 })
+
+test_that("sparse Bayesian summaries support slopes, fitted means and offsets", {
+  # The relevant fields of an INLA fit, without requiring INLA.
+  d <- data.frame(x = c(-1, 0, 2, 3), y = c(2, 1, 3, 8), o = log(1:4))
+  m <- structure(list(bayes = TRUE, bayes_sparse = list(method = "precision"),
+                      family = "poisson", formula = y ~ x + offset(o), data = d,
+                      Y = d$y, X = model.matrix(~ x, d), B = c(0.1, 0.2),
+                      mu = data.frame(mean = c(1, 1.5, 3.5, 7)),
+                      random.effects = list("x|sp" = NULL, "1|obs" = NULL),
+                      re_terms = list("x|sp" = list(lhs = "x")),
+                      s2r = c("x|sp" = 0.5), s2n = c("1|obs" = 0.1),
+                      scale_factors = c("x|sp" = 1, "1|obs" = 1)),
+                 class = "communityPGLMM")
+  r <- glm(y ~ 1 + offset(o), family = poisson(), data = d)
+  expect_equal(pglmm_ranef_var(m), 0.5 * mean(d$x^2) + 0.1)
+  expect_equal(R2_pred(m), 1 - var(d$y - m$mu$mean) / var(d$y - fitted(r)))
+  expect_equal(q(R2(m)), q(R2(m, r)))
+  expect_equal(q(R2(m, m)), c(R2_resid = 0, R2_pred = 0))
+})

@@ -402,13 +402,13 @@ R2_pred.pglmm <- function(mod, mod.r, gaussian.pred) {
     } else if (grepl("^zeroinflated", m$family)) {
       mu <- pglmm_predicted_values(m, type = "response")[[1]]
     } else {
-      mu <- as.vector(m$mu)
+      mu <- pglmm_mu(m)
     }
     var(pglmm_response(m) - mu)
   }
 
   # With a constant null prediction the variance of the errors is var(y).
-  if (is.null(mod.r) && is.null(mod$offset)) {
+  if (is.null(mod.r) && is.null(pglmm_offset(mod))) {
     reduced <- var(pglmm_response(mod))
   } else {
     mod.r <- pglmm_reduced(mod, mod.r)

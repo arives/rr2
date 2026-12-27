@@ -42,6 +42,9 @@
 #' for likelihood comparisons. Prediction R2 can use a constant baseline when
 #' there is no offset. Residual R2 is unavailable for these models.
 #'
+#' For Bayesian phyr fits, residual and prediction R2 use the fitted
+#' posterior summaries. They do not give posterior intervals for R2.
+#'
 #' @param mod A fitted \code{lm}, \code{glm}, \code{lmerMod}, \code{glmerMod},
 #'   \code{phylolm}, \code{phyloglm}, \code{gls}, \code{binaryPGLMM},
 #'   \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.

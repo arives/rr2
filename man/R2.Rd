@@ -58,6 +58,9 @@ models have all three measures when fitted by maximum likelihood.
 zero-inflated and known sampling variance models, supply a reduced model
 for likelihood comparisons. Prediction R2 can use a constant baseline when
 there is no offset. Residual R2 is unavailable for these models.
+
+For Bayesian phyr fits, residual and prediction R2 use the fitted
+posterior summaries. They do not give posterior intervals for R2.
 }
 \examples{
 library(ape)
