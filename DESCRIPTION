@@ -18,11 +18,13 @@ Imports:
     ape,
     utils,
     Matrix,
+    methods,
     nlme,
     MASS,
     phyr (>= 1.0.3)
 Suggests: 
     testthat,
+    lmerTest,
     mvtnorm
 URL: https://github.com/arives/rr2
 BugReports: https://github.com/arives/rr2/issues

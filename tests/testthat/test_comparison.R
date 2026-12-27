@@ -41,3 +41,14 @@ test_that("zero weights and empty binomial groups are excluded from all measures
   m <- glm(cbind(incidence, size - incidence) ~ period, family = binomial(), data = d)
   expect_equal(R2(m), R2(update(m, data = d[-1, ])))
 })
+
+test_that("lmerTest fits retain lme4 results in either comparison position", {
+  skip_if_not_installed("lmerTest")
+  d <- lme4::sleepstudy
+  m <- lmerTest::lmer(Reaction ~ Days + (1 | Subject), d, REML = FALSE)
+  r <- lmerTest::lmer(Reaction ~ 1 + (1 | Subject), d, REML = FALSE)
+  f <- lme4::lmer(Reaction ~ Days + (1 | Subject), d, REML = FALSE)
+  g <- lme4::lmer(Reaction ~ 1 + (1 | Subject), d, REML = FALSE)
+  expect_equal(R2(m), R2(f))
+  expect_equal(R2(m, r), R2(f, g))
+})

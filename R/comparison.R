@@ -71,3 +71,12 @@ likelihood_problem <- function(m) {
   }
   NULL
 }
+
+# lmerTest has used both class names. Preserve the fitted lme4 slots
+# without assigning a new class to an S4 object.
+as_lmer <- function(m) {
+  if (inherits(m, c("lmerModLmerTest", "merModLmerTest"))) {
+    return(methods::as(m, "lmerMod"))
+  }
+  m
+}

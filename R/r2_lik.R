@@ -172,8 +172,8 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
     if (is.null(problem)) problem <- likelihood_problem(mod.r)
     if (!is.null(problem)) stop(problem)
     check_comparison(mod, mod.r)
-    if (class(mod)[1] == "merModLmerTest") 
-        class(mod) <- "lmerMod"
+    mod <- as_lmer(mod)
+    mod.r <- as_lmer(mod.r)
     
     if (!is.element(class(mod)[1], c("lm", "glm", "lmerMod", "glmerMod", "phylolm", 
         "phyloglm", "gls", "pglmm", "pglmm_compare", "communityPGLMM"))) {
@@ -207,8 +207,6 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
         if (!is.object(mod.r)) {
             mod.r <- null_model(mod)
         }
-        if (class(mod.r)[1] == "merModLmerTest") 
-            class(mod.r) <- "lmerMod"
         if (!is.element(class(mod.r)[1], c("lmerMod", "lm"))) {
             stop("mod.r must be class lmerMod or lm.")
         }

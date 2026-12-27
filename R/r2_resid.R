@@ -253,8 +253,8 @@
 #' 
 R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS", "delta"), phy = NULL) {
     check_comparison(mod, mod.r)
-    if (class(mod)[1] == "merModLmerTest") 
-        class(mod) <- "lmerMod"
+    mod <- as_lmer(mod)
+    mod.r <- as_lmer(mod.r)
     
     if (!is.element(class(mod)[1], c("lm", "glm", "lmerMod", "glmerMod", "phylolm", "gls", "pglmm", "communityPGLMM", "pglmm_compare", "binaryPGLMM"))) {
         stop("mod must be class one of classes lm, glm, lmerMod, glmerMod, phylolm, gls, pglmm, communityPGLMM, pglmm_compare, binaryPGLMM.")
@@ -296,8 +296,6 @@ R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS", 
         if (!is.object(mod.r)) {
             mod.r <- null_model(mod)
         }
-        if (class(mod.r)[1] == "merModLmerTest") 
-            class(mod.r) <- "lmerMod"
         if (!is.element(class(mod.r)[1], c("lmerMod", "lm"))) {
             stop("mod.r must be class lmerMod or lm.")
         }
