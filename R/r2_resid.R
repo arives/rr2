@@ -394,44 +394,13 @@ R2_resid.lmerMod <- function(mod = NULL, mod.r = NULL) {
 R2_resid.glmerMod <- R2_resid.glm
 
 R2_resid.phylolm <- function(mod = NULL, mod.r = NULL, phy = NULL) {
-    
-    X <- mod$X
-    n <- dim(X)[1]
-    
-    if (!mod$model %in% c("lambda", "OUrandomRoot", "OUfixedRoot", "BM", "kappa", 
-        "delta", "EB", "trend")) {
-        stop("Evolution model not supported yet.")
-    }
-    
-    phy.f <- transf_phy(mod, phy)
-    
-    scal <- sum(phy.f$edge.length)/n
-    sigma2 <- mod$sigma2
-    
-    if (inherits(mod.r, "phylolm")) {
-        if (!mod.r$model %in% c("lambda", "OUrandomRoot", "OUfixedRoot", "BM", "kappa", 
-            "delta", "EB", "trend")) {
-            stop("Evolution model not supported yet.")
-        }
-        
-        X.r <- mod.r$X
-        p.r <- dim(X.r)[2]
-        
-        phy.r <- transf_phy(mod.r, phy)
-        
-        scal.r <- sum(phy.r$edge.length)/n
-        sigma2.r <- mod.r$sigma2
-    }
-    
-    if (inherits(mod.r, "lm")) {
-        X.r <- model.matrix(mod.r)
-        p.r <- dim(X.r)[2]
-        scal.r <- 1
-        sigma2.r <- (n - p.r)/n * stats::sigma(mod.r)^2
-    }
-    
-    R2_resid <- 1 - (scal * sigma2)/(scal.r * sigma2.r)
-    return(R2_resid)
+  scaled_var <- function(m) {
+    if (inherits(m, "lm")) return(stats::deviance(m) / stats::nobs(m))
+    tr <- phylolm_transform(m, phy)
+    length.total <- sum(tr$tree$edge.length) + tr$tree$root.edge
+    tr$variance * length.total / length(m$y) + tr$error
+  }
+  1 - scaled_var(mod) / scaled_var(mod.r)
 }
 
 R2_resid.gls.phylo <- function(mod = NULL, mod.r = NULL) {

@@ -351,11 +351,13 @@ conditional_errors <- function(V, r) {
 R2_pred.phylolm <- function(mod, mod.r, phy) {
   error.var <- function(m) {
     if (inherits(m, "lm")) return(response_error_var(m))
-    if (!m$model %in% c("lambda", "OUrandomRoot", "OUfixedRoot", "BM", "kappa",
-                        "delta", "EB", "trend")) {
-      stop("Evolution model not supported yet.")
-    }
-    V <- ape::vcv(transf_phy(m, phy))
+    tr <- phylolm_transform(m, phy)
+    # ape::vcv omits the shared root edge. Apply the OU tip multipliers
+    # before adding independent measurement error.
+    V <- ape::vcv(tr$tree) + tr$tree$root.edge
+    w <- tr$diagWeight
+    if (any(w != 1)) V <- V * tcrossprod(w)
+    diag(V) <- diag(V) + tr$error / tr$variance
     r <- m$y - fitted(m)
     if (!is.null(names(r))) V <- V[names(r), names(r)]
     var(conditional_errors(V, r))

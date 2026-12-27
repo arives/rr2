@@ -69,25 +69,34 @@ partialR2adj <- function(mod, df.f = stats::df.residual(mod),
 #' @export
 #' 
 transf_phy <- function(phylolmMod, phy) {
-  if (!phylolmMod$model %in% c("BM", "trend")) {
-        # optpar for BM models is NULL
-        optpar <- round(phylolmMod$optpar, digits = 4)
-        m.list <- list(x = optpar)
-        
-        if (phylolmMod$model %in% c("OUrandomRoot", "OUfixedRoot")) {
-            names(m.list) <- "alpha"
-        } else {
-            names(m.list) <- phylolmMod$model
-        }
-        
-        phy.f <- phylolm::transf.branch.lengths(phy, parameters = m.list, model = phylolmMod$model)$tree
-    } else {
-        # If model='BM' or model='trend', the output tree is the same as the input tree
-        # except that the output tree is in pruningwise order.
-        phy.f <- phylolm::transf.branch.lengths(phy, parameters = NULL, model = phylolmMod$model)$tree
-    }
-    
-    phy.f
+  phylolm_transform(phylolmMod, phy)$tree
+}
+
+# Keep the tip multipliers as well as the branch lengths. phylolm reports
+# OU diffusion variance, whereas the transformed tree has unit stationary
+# variance. Measurement error is already on the response variance scale.
+phylolm_transform <- function(m, phy) {
+  if (!inherits(phy, "phylo")) stop("Supply the fitted phylogeny as phy.")
+  tips <- names(m$y)
+  if (is.null(tips)) tips <- rownames(m$X)
+  if (anyDuplicated(phy$tip.label) || !all(tips %in% phy$tip.label)) {
+    stop("phy must have unique tip labels matching the fitted observations.")
+  }
+  if (!is.null(tips) && length(tips) < length(phy$tip.label)) {
+    phy <- ape::drop.tip(phy, setdiff(phy$tip.label, tips))
+  }
+  if (length(phy$tip.label) != length(m$y)) stop("phy must match the fitted observations.")
+
+  params <- NULL
+  ou <- m$model %in% c("OUrandomRoot", "OUfixedRoot")
+  if (!m$model %in% c("BM", "trend")) {
+    key <- switch(m$model, OUrandomRoot = , OUfixedRoot = "alpha", EB = "rate", m$model)
+    params <- stats::setNames(list(m$optpar), key)
+  }
+  tr <- phylolm::transf.branch.lengths(phy, model = m$model, parameters = params)
+  tr$variance <- if (ou) m$sigma2 / (2 * m$optpar) else m$sigma2
+  tr$error <- if (is.null(m$sigma2_error)) 0 else m$sigma2_error
+  tr
 }
 
 #' Phylogenetic GLM for binary data
