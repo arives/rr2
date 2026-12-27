@@ -62,7 +62,24 @@ test_that("phyloglm fallback refits use each model's own tip order", {
   m <- make_fit(mtcars, ~ wt + mpg)
   r <- make_fit(mtcars[32:1, ], ~ wt)
   g <- glm(am ~ wt + mpg, data = mtcars, family = binomial())
-  expect_equal(suppressWarnings(R2_lik(m, r)), R2_lik(g, update(g, . ~ wt)))
+  expected <- R2_lik(g, update(g, . ~ wt))
+  warnings <- capture_warnings(value <- R2_lik(m, r))
+  expect_equal(length(warnings), 2)
+  expect_match(warnings[1], "In mod, alphaWarn = 2")
+  expect_match(warnings[2], "In mod.r, alphaWarn = 2")
+  expect_equal(value, expected)
   m$method <- "poisson_GEE"
   expect_error(R2_lik(m), "poisson_GEE")
+})
+
+test_that("REML refits apply only to the likelihood in both positions", {
+  d <- lme4::sleepstudy
+  m <- lme4::lmer(Reaction ~ Days + (1 | Subject), d)
+  r <- lme4::lmer(Reaction ~ 1 + (1 | Subject), d)
+  warnings <- capture_warnings(ans <- R2(m, r))
+  expect_equal(warnings, c("mod updated with REML = F", "mod.r updated with REML = F"))
+  expect_equal(ans[["R2_lik"]], R2_lik(update(m, REML = FALSE), update(r, REML = FALSE)))
+  expect_equal(ans[["R2_resid"]], 1 - sigma(m)^2 / sigma(r)^2)
+  expect_equal(ans[["R2_pred"]], 1 - var(resid(m)) / var(resid(r)))
+  expect_true(lme4::isREML(m) && lme4::isREML(r))
 })
