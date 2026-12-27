@@ -35,3 +35,26 @@ test_that("phylogenetic GLS uses independent baselines and is invariant to tip o
   expect_equal(R2_resid(m, rw), R2_resid(m, lm(y ~ x, data = d, weights = 10/v)))
   expect_equal(tree_length(ape::vcv(phy) + 1), sum(phy$edge.length) + 1)
 })
+
+test_that("tree scaling handles polytomies, a single tip and invalid covariances", {
+  phy <- ape::read.tree(text = "((a:1,b:2,c:4):0.5,d:1,e:2);")
+  V <- ape::vcv(phy)
+  idx <- c(4, 2, 5, 1, 3)
+  expect_equal(tree_length(V[idx, idx]), sum(phy$edge.length))
+  expect_equal(tree_length(matrix(0.4, 1, 1)), 0.4)
+  # Three different shared path lengths cannot be embedded in a tree.
+  bad <- matrix(c(1, .1, .2, .1, 1, .3, .2, .3, 1), 3)
+  expect_error(tree_length(bad), "no corresponding tree")
+})
+
+test_that("a weighted GLS prediction uses the reduced fit's own covariance", {
+  d <- mtcars
+  m <- nlme::gls(mpg ~ wt, d, method = "ML",
+                 correlation = nlme::corAR1(0.25, fixed = TRUE))
+  r <- nlme::gls(mpg ~ 1, d, method = "ML", weights = nlme::varFixed(~ cyl),
+                 correlation = nlme::corAR1(0.6, fixed = TRUE))
+  distances <- abs(outer(seq_len(nrow(d)), seq_len(nrow(d)), "-"))
+  ef <- tip_errors(0.25^distances, resid(m))
+  er <- tip_errors(0.6^distances * tcrossprod(sqrt(d$cyl)), resid(r))
+  expect_equal(R2_pred(m, r), 1 - var(ef) / var(er))
+})

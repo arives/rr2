@@ -54,3 +54,52 @@ test_that("measurement error and omitted tips are reflected in both PGLS measure
   expect_equal(R2(m, phy = phy), R2(m, phy = pruned))
   expect_error(R2(m, phy = ape::drop.tip(phy, 1)), "tip labels")
 })
+
+test_that("transf_phy applies the fitted parameter at full precision after pruning", {
+  ex <- tree_example()
+  phy <- ape::drop.tip(ex$phy, c(2, 5))
+  d <- ex$data[phy$tip.label, ]
+  C <- ape::vcv(phy)
+  k <- 0.123456789
+  lambda <- phylolm::phylolm(y ~ x, d, phy, model = "lambda",
+                              lower.bound = k, upper.bound = k, starting.value = k)
+  tr <- transf_phy(lambda, ex$phy)
+  expect_s3_class(tr, "phylo")
+  expected <- C * k
+  diag(expected) <- diag(C)
+  expect_equal(ape::vcv(tr), expected, tolerance = 1e-11)
+  eb <- phylolm::phylolm(y ~ x, d, phy, model = "EB",
+                          lower.bound = -k, upper.bound = -k, starting.value = -k)
+  expect_equal(ape::vcv(transf_phy(eb, phy)), expm1(-k * C) / -k, tolerance = 1e-11)
+  bm <- phylolm::phylolm(y ~ x, d, phy)
+  expect_equal(ape::vcv(transf_phy(bm, ex$phy)), C)
+  expect_error(transf_phy(bm, NULL), "phylogeny")
+  bad <- phy
+  bad$tip.label[2] <- bad$tip.label[1]
+  expect_error(transf_phy(bm, bad), "unique tip labels")
+  # Earlier fits may only carry names on the design matrix.
+  names(bm$y) <- NULL
+  expect_equal(ape::vcv(transf_phy(bm, ex$phy)), C)
+})
+
+test_that("OU residual scaling counts a random root once and uses diffusion units", {
+  set.seed(12)
+  phy <- ape::rcoal(32)
+  d <- data.frame(y = rnorm(32), x = rnorm(32), row.names = phy$tip.label)
+  alpha <- 0.31
+  m <- phylolm::phylolm(y ~ x, d, phy, model = "OUrandomRoot", lower.bound = alpha,
+                         upper.bound = alpha, starting.value = alpha)
+  # A stationary OU process has unit correlation at distance zero.
+  V <- exp(-alpha * ape::cophenetic.phylo(phy))
+  # Sum independent path increments using the actual edge endpoints.
+  heights <- ape::node.depth.edgelength(phy)
+  depth <- exp(-2 * alpha * (max(heights) - heights))
+  length.total <- min(depth) + sum(depth[phy$edge[, 2]] - depth[phy$edge[, 1]])
+  variance <- m$sigma2 / (2 * alpha)
+  expect_equal(phylolm_covariance(m, phy), variance * V, tolerance = 1e-9)
+  expect_equal(R2_resid(m, phy = phy),
+               1 - variance * length.total / sum((d$y - mean(d$y))^2))
+  r <- phylolm::phylolm(y ~ 1, d, phy)
+  expect_equal(R2_resid(m, r, phy = phy),
+               1 - variance * length.total / (r$sigma2 * sum(phy$edge.length)))
+})

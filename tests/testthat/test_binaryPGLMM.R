@@ -15,3 +15,34 @@ test_that("binaryPGLMM aligns tips and recovers from extreme starting logits", {
   expect_warning(unnamed <- binaryPGLMM(y ~ x, d, phy), "tree order")
   expect_equal(unnamed$B, m$B)
 })
+
+test_that("binaryPGLMM rejects malformed trees and responses before fitting", {
+  ex <- tree_example()
+  d <- ex$data
+  phy <- ex$phy
+  expect_error(binaryPGLMM(z ~ x, d, list()), "phylo")
+  expect_error(binaryPGLMM(z ~ x, d[-1, ], phy), "Number of rows")
+  expect_error(binaryPGLMM(z ~ x, transform(d, z = 1), phy), "always")
+  expect_error(binaryPGLMM(y ~ x, d, phy), "binary response")
+  bad <- phy
+  bad$tip.label[2] <- bad$tip.label[1]
+  expect_error(binaryPGLMM(z ~ x, d, bad), "unique tip labels")
+  bad$tip.label <- NULL
+  expect_error(binaryPGLMM(z ~ x, d, bad), "no tip labels")
+  bad <- phy
+  bad$edge.length <- NULL
+  expect_error(binaryPGLMM(z ~ x, d, bad), "no branch lengths")
+})
+
+test_that("binaryPGLMM counts phylogenetic variation once and compares fitted means", {
+  ex <- tree_example()
+  d <- ex$data
+  expect_warning(m <- binaryPGLMM(z ~ x, d, ex$phy, B.init = 0), "B.init")
+  r <- binaryPGLMM(z ~ 1, d, ex$phy)
+  v <- var(drop(m$X %*% m$B)) + m$s2 * exp(mean(log(diag(m$VCV))))
+  expect_equal(R2_resid(m, sigma2_d = "NS"), v / (v + pi^2 / 3))
+  expect_equal(R2_pred(m, r), 1 - var(m$y - drop(m$mu)) / var(r$y - drop(r$mu)))
+  expect_equal(R2_pred(m, m), 0)
+  expect_error(R2_lik(m), "binaryPGLMM")
+  expect_error(R2_pred(m, glm(z ~ 1, data = d, family = binomial("probit"))), "logit")
+})
