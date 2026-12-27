@@ -44,7 +44,24 @@ response_generator <- function(m, phy) {
     if (is.null(family(m)$simulate)) stop("No response simulator for this family. Supply bootstrap.")
     return(function() stats::simulate(m)[[1]][keep])
   }
-  if (inherits(m, "merMod")) {
+  if (inherits(m, "lmerMod")) {
+    # lme4's default simulator gives every residual the same variance.
+    # Use the fitted random-effect factor and the row precision weights.
+    LtZt <- lme4::getME(m, "Lambdat") %*% lme4::getME(m, "Zt")
+    eta <- as.vector(model.matrix(m) %*% lme4::fixef(m))
+    o <- stats::model.offset(model.frame(m))
+    if (!is.null(o)) eta <- eta + o
+    s <- sigma(m)
+    w <- as.numeric(na.omit(stats::weights(m)))
+    return(function() {
+      re <- as.vector(crossprod(LtZt, rnorm(nrow(LtZt))))
+      eta + s * (re + rnorm(length(eta)) / sqrt(w))
+    })
+  }
+  if (inherits(m, "glmerMod")) {
+    # na.exclude pads weights() before simulate() draws the response.
+    # Only the fitted rows are used in both refits.
+    attr(m@frame, "na.action") <- NULL
     return(function() {
       y <- stats::simulate(m, re.form = NA, na.action = stats::na.omit)[[1]]
       if (is.matrix(y)) return(y[, 1] / rowSums(y))
@@ -71,14 +88,24 @@ response_refitter <- function(m, phy) {
     offset <- stats::model.offset(mf)[keep]
     return(function(y) {
       names(y) <- rownames(X)
-      if (inherits(m, "glm")) {
-        return(glm(y ~ X - 1, family = family(m), weights = w, offset = offset, control = m$control))
+      f <- if (ncol(X)) y ~ X - 1 else y ~ 0
+      if (inherits(m, "negbin")) {
+        # A reduced glm.nb paired with phyr must re-estimate its shape.
+        if (!is.null(offset)) {
+          o <- offset
+          offset <- stats::offset
+          f <- stats::update.formula(f, . ~ . + offset(o))
+        }
+        return(MASS::glm.nb(f, weights = w, control = m$control))
       }
-      lm(y ~ X - 1, weights = w, offset = offset)
+      if (inherits(m, "glm")) {
+        return(glm(f, family = family(m), weights = w, offset = offset, control = m$control))
+      }
+      lm(f, weights = w, offset = offset)
     })
   }
   if (inherits(m, "merMod")) {
-    if (any(stats::weights(m) <= 0)) stop("Remove zero-weight rows before bootstrapping mixed models.")
+    if (any(na.omit(stats::weights(m)) <= 0)) stop("Remove zero-weight rows before bootstrapping mixed models.")
     response <- model.response(model.frame(m))
     size <- if (is.matrix(response)) rowSums(response) else NULL
     return(function(y) {

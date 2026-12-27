@@ -105,3 +105,38 @@ test_that("phylogenetic binary simulators retain the original tip labels", {
     expect_silent(validate_pair(pair[[1]], pair[[2]]))
   }
 })
+
+test_that("weighted LMM simulations respect offsets and row precision", {
+  d <- lme4::sleepstudy
+  d$w <- d$Days + 1
+  m <- lme4::lmer(Reaction ~ Days + offset(w) + (1 | Subject), d, weights = w, REML = FALSE)
+  set.seed(13)
+  re <- rnorm(nlevels(d$Subject), sd = sqrt(lme4::VarCorr(m)$Subject[1, 1]))
+  y <- predict(m, re.form = NA) + re[d$Subject] + rnorm(nrow(d), sd = sigma(m) / sqrt(d$w))
+  set.seed(13)
+  expect_equal(as.numeric(response_generator(m, NULL)()), as.numeric(y))
+})
+
+test_that("refitters handle an empty design and re-estimate negative binomial shape", {
+  m <- lm(mpg ~ 0, mtcars)
+  expect_true(all(is.finite(R2_boot(m, nsim = 3, seed = 1)$draws)))
+  set.seed(10)
+  d <- data.frame(x = rnorm(100), o = runif(100), y = rnbinom(100, mu = 4, size = 1))
+  r <- MASS::glm.nb(y ~ x + offset(o), data = d)
+  d$y <- rnbinom(100, mu = 6, size = 4)
+  expect_equal(response_refitter(r, NULL)(d$y)$theta, MASS::glm.nb(y ~ x + offset(o), data = d)$theta)
+})
+
+test_that("mixed model bootstrap uses only fitted rows under na.exclude", {
+  d <- lme4::sleepstudy
+  d$Days[3] <- NA
+  m <- lme4::lmer(Reaction ~ Days + (1 | Subject), d, na.action = na.exclude, REML = FALSE)
+  expect_equal(R2_boot(m, nsim = 3, seed = 5)$draws,
+               R2_boot(update(m, na.action = na.omit), nsim = 3, seed = 5)$draws)
+  g <- lme4::cbpp
+  g$period[4] <- NA
+  f <- lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
+                   data = g, na.action = na.exclude, family = binomial())
+  expect_equal(R2_boot(f, nsim = 3, seed = 2)$draws,
+               R2_boot(update(f, na.action = na.omit), nsim = 3, seed = 2)$draws)
+})
