@@ -333,18 +333,23 @@ R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "
         message("Models of class binaryPGLMM do not have a R2_lik method.")
     }
     
-    if (is_pglmm(mod)) {
-      if (lik) {
-        problem <- pglmm_lik_problem(mod)
-        if (is.null(problem)) problem <- pglmm_lik_problem(mod.r)
-        if (is.null(problem) && is.null(mod.r) && !pglmm_has_null(mod)) {
-          problem <- "Supply mod.r for R2_lik of this pglmm model."
-        }
-        if (!is.null(problem)) {
-          message(problem)
-          lik <- FALSE
-        }
+    if (lik) {
+      problem <- likelihood_problem(mod)
+      if (is.null(problem)) problem <- likelihood_problem(mod.r)
+      if (is.null(problem) && is_pglmm(mod) && is.null(mod.r) && !pglmm_has_null(mod)) {
+        problem <- "Supply mod.r for R2_lik of this pglmm model."
       }
+      if (!is.null(problem)) {
+        message(problem)
+        lik <- FALSE
+      }
+    }
+    if (resid && inherits(mod, c("glm", "glmerMod")) &&
+        !family(mod)$family %in% c("binomial", "poisson")) {
+      message("R2_resid for glm and glmer requires a binomial or Poisson model.")
+      resid <- FALSE
+    }
+    if (is_pglmm(mod)) {
       if (resid) {
         problem <- pglmm_resid_problem(mod, mod.r)
         if (!is.null(problem)) {
@@ -373,7 +378,7 @@ R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "
     if (pred) 
         out[3] <- R2_pred(mod, mod.r, phy = phy, ...)
     
-    out <- out[!is.na(out)]  # remove R2s not calculated
+    out <- out[as.logical(c(lik, resid, pred))]
     
     return(out)
 }

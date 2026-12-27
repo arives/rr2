@@ -28,3 +28,41 @@ test_that("Gamma GLMM likelihood R2 is invariant to the response units", {
                    family = Gamma("log"))
   expect_equal(R2_lik(m), R2_lik(update(m, I(Reaction / 1000) ~ .)), tolerance = 1e-5)
 })
+
+test_that("REML likelihoods are excluded from GLS and PGLS comparisons", {
+  set.seed(13)
+  phy <- ape::rtree(nrow(mtcars), tip.label = rownames(mtcars))
+  for (m in list(nlme::gls(mpg ~ wt, mtcars),
+                 phylolm::phylolm(mpg ~ wt, mtcars, phy, REML = TRUE))) {
+    expect_error(R2_lik(m), "Refit")
+    expect_message(r <- suppressWarnings(R2(m, phy = phy)), "Refit")
+    expect_false("R2_lik" %in% names(r))
+    expect_true("R2_pred" %in% names(r))
+  }
+  ml <- nlme::gls(mpg ~ wt, mtcars, method = "ML")
+  expect_equal(R2_lik(ml), R2_lik(lm(mpg ~ wt, mtcars)))
+  expect_error(R2_lik(ml, nlme::gls(mpg ~ 1, mtcars)), "Refit")
+})
+
+test_that("R2 reports available measures for Gaussian and quasi GLMs", {
+  m <- glm(mpg ~ wt, data = mtcars)
+  expect_message(r <- R2(m), "R2_resid")
+  expect_equal(names(r), c("R2_lik", "R2_pred"))
+  q <- glm(am ~ wt, data = mtcars, family = quasibinomial())
+  expect_error(R2_lik(q), "quasi")
+  expect_equal(suppressMessages(R2(q)), c(R2_pred = R2_pred(q)))
+})
+
+test_that("phyloglm fallback refits use each model's own tip order", {
+  # Simulate both fits hitting the independence boundary.
+  make_fit <- function(d, formula) {
+    structure(list(X = model.matrix(formula, d), y = d$am, alphaWarn = 2,
+                   convergence = 0, method = "logistic_MLE"), class = "phyloglm")
+  }
+  m <- make_fit(mtcars, ~ wt + mpg)
+  r <- make_fit(mtcars[32:1, ], ~ wt)
+  g <- glm(am ~ wt + mpg, data = mtcars, family = binomial())
+  expect_equal(suppressWarnings(R2_lik(m, r)), R2_lik(g, update(g, . ~ wt)))
+  m$method <- "poisson_GEE"
+  expect_error(R2_lik(m), "poisson_GEE")
+})

@@ -52,3 +52,20 @@ check_comparison <- function(mod, mod.r) {
   }
   invisible(NULL)
 }
+
+likelihood_problem <- function(m) {
+  if (is_pglmm(m)) return(pglmm_lik_problem(m))
+  if (inherits(m, "gls") && identical(m$method, "REML")) {
+    return("Refit gls models with method = 'ML' for R2_lik.")
+  }
+  if (inherits(m, "phylolm") && isTRUE(m$REML)) {
+    return("Refit phylolm models with REML = FALSE for R2_lik.")
+  }
+  if (inherits(m, "phyloglm") && identical(m$method, "poisson_GEE")) {
+    return("R2_lik is unavailable for phyloglm with method = 'poisson_GEE'.")
+  }
+  if (inherits(m, "glm") && grepl("^quasi", family(m)$family)) {
+    return("R2_lik is unavailable for quasi-likelihood models.")
+  }
+  NULL
+}

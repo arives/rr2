@@ -168,6 +168,9 @@
 
 
 R2_lik <- function(mod = NULL, mod.r = NULL) {
+    problem <- likelihood_problem(mod)
+    if (is.null(problem)) problem <- likelihood_problem(mod.r)
+    if (!is.null(problem)) stop(problem)
     check_comparison(mod, mod.r)
     if (class(mod)[1] == "merModLmerTest") 
         class(mod) <- "lmerMod"
@@ -210,11 +213,11 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
             stop("mod.r must be class lmerMod or lm.")
         }
         if (lme4::isREML(mod)) {
-            mod <- update(mod, REML = F)
+            mod <- lme4::refitML(mod)
             warning("mod updated with REML = F")
         }
         if (class(mod.r)[1] == "lmerMod" && lme4::isREML(mod.r)) {
-            mod.r <- update(mod.r, REML = F)
+            mod.r <- lme4::refitML(mod.r)
             warning("mod.r updated with REML = F")
         }
         return(R2_lik.lmerMod(mod, mod.r)[1])
@@ -267,9 +270,6 @@ R2_lik <- function(mod = NULL, mod.r = NULL) {
     }
 
     if (is_pglmm(mod)) {
-      problem <- pglmm_lik_problem(mod)
-      if (is.null(problem)) problem <- pglmm_lik_problem(mod.r)
-      if (!is.null(problem)) stop(problem)
       return(R2_lik.pglmm(mod, pglmm_reduced(mod, mod.r)))
     }
 }
@@ -342,7 +342,7 @@ R2_lik.phyloglm <- function(mod = NULL, mod.r = NULL) {
       LL.r <- mod.r$logLik
       if (mod.r$alphaWarn == 2) {
         X.r <- mod.r$X
-        LL.r <- logLik(glm(y ~ 0 + X.r, family = "binomial"))
+        LL.r <- logLik(glm(mod.r$y ~ 0 + X.r, family = "binomial"))
         warning("In mod.r, alphaWarn = 2, so model refit with glm()")
       }
       if (mod.r$convergence != "0") { # mod has not converged
