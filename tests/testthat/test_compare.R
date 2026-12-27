@@ -1,0 +1,23 @@
+test_that("named comparisons reproduce individual totals and partial R2s", {
+  m <- lm(mpg ~ wt + hp, data = mtcars)
+  r <- list(total = NULL, weight = update(m, . ~ hp), horsepower = update(m, . ~ wt))
+  tab <- R2_compare(m, r, diagnostics = TRUE)
+  expect_equal(tab$comparison, names(r))
+  expect_equal(tab$baseline, c("automatic", "supplied", "supplied"))
+  for (i in seq_along(r)) expect_equal(unlist(tab[i, 2:4]), R2(m, r[[i]]))
+  expect_true(all(is.na(R2_compare(m, r, pred = FALSE)$R2_pred)))
+  expect_error(R2_compare(m, unname(r)), "names")
+  expect_error(R2_compare(m, list(a = NULL, a = NULL)), "unique")
+  expect_error(R2_compare(m, list(total = NULL, wrong = lm(hp ~ 1, mtcars))), "wrong.*response")
+})
+
+test_that("comparison columns stay numeric when availability varies", {
+  m <- nlme::gls(mpg ~ wt, mtcars, method = "ML")
+  r <- list(total = NULL, restricted = nlme::gls(mpg ~ 1, mtcars))
+  tab <- suppressMessages(R2_compare(m, r, diagnostics = TRUE))
+  expect_true(is.finite(tab$R2_lik[1]))
+  expect_true(is.na(tab$R2_lik[2]))
+  expect_match(tab$lik_status[2], "Refit")
+  expect_true(all(is.na(tab$R2_resid)))
+  expect_equal(tab$R2_pred[2], R2_pred(m, r[[2]]))
+})
