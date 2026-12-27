@@ -177,108 +177,7 @@
 
 
 R2_lik <- function(mod = NULL, mod.r = NULL) {
-    problem <- likelihood_problem(mod)
-    if (is.null(problem)) problem <- likelihood_problem(mod.r)
-    if (!is.null(problem)) stop(problem)
-    check_comparison(mod, mod.r)
-    mod <- as_lmer(mod)
-    mod.r <- as_lmer(mod.r)
-    
-    if (!is.element(class(mod)[1], c("lm", "glm", "lmerMod", "glmerMod", "phylolm", 
-        "phyloglm", "gls", "pglmm", "pglmm_compare", "communityPGLMM"))) {
-        stop("mod must be class one of classes lm, glm, lmerMod, glmerMod, phylolm, phyloglm, gls, pglmm, pglmm_compare, communityPGLMM.")
-    }
-    
-    if (class(mod)[1] == "lm") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("lm"))) {
-            stop("mod.r must be class lm.")
-        }
-        return(R2_lik.lm(mod, mod.r)[1])
-    }
-    
-    if (class(mod)[1] == "glm") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("glm"))) {
-            stop("mod.r must be class glm.")
-        }
-        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
-        }
-        return(R2_lik.glm(mod, mod.r)[1])
-    }
-    
-    if (class(mod)[1] == "lmerMod") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("lmerMod", "lm"))) {
-            stop("mod.r must be class lmerMod or lm.")
-        }
-        if (lme4::isREML(mod)) {
-            mod <- lme4::refitML(mod)
-            warning("mod updated with REML = F")
-        }
-        if (class(mod.r)[1] == "lmerMod" && lme4::isREML(mod.r)) {
-            mod.r <- lme4::refitML(mod.r)
-            warning("mod.r updated with REML = F")
-        }
-        return(R2_lik.lmerMod(mod, mod.r)[1])
-    }
-    
-    if (class(mod)[1] == "glmerMod") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("glmerMod", "glm"))) {
-            stop("mod.r must be class glmerMod or glm.")
-        }
-        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
-        }
-        return(R2_lik.glmerMod(mod, mod.r)[1])
-    }
-    
-    if (class(mod)[1] == "phylolm") {
-        if (!is.object(mod.r)) {
-            y <- mod$y
-            mod.r <- lm(y ~ 1)
-        }
-        if (!is.element(class(mod.r)[1], c("phylolm", "lm"))) {
-            stop("mod.r must be class phylolm or lm.")
-        }
-        return(R2_lik.phylolm(mod, mod.r))
-    }
-    
-    if (class(mod)[1] == "phyloglm") {
-        if (!is.object(mod.r)) {
-            y <- mod$y
-            mod.r <- glm(y ~ 1, family = "binomial")
-        }
-        if (!is.element(class(mod.r)[1], c("phyloglm", "glm"))) {
-            stop("mod.r must be class phyloglm or glm.")
-        }
-        return(R2_lik.phyloglm(mod, mod.r)[1])
-    }
-    
-    if (class(mod)[1] == "gls") {
-      if (!is.object(mod.r)) {
-        y <- mod$fitted + mod$residuals
-        mod.r <- lm(y ~ 1)
-      }
-      if (!is.element(class(mod.r)[1], c("gls", "lm"))) {
-        stop("mod.r must be class gls or lm.")
-      }
-      return(R2_lik.gls(mod, mod.r))
-    }
-
-    if (is_pglmm(mod)) {
-      return(R2_lik.pglmm(mod, pglmm_reduced(mod, mod.r)))
-    }
+  calculate_r2(mod, mod.r, c(TRUE, FALSE, FALSE), strict = TRUE)[[1]]
 }
 
 likelihood_r2 <- function(ll, ll.r, n, discrete = FALSE) {
@@ -314,16 +213,23 @@ R2_lik.lm <- function(mod, mod.r) {
   likelihood_r2(model_loglik(mod), model_loglik(mod.r), stats::nobs(mod))
 }
 
-R2_lik.lmerMod <- R2_lik.lm
-R2_lik.gls <- R2_lik.lm
+R2_lik.lmerMod <- function(mod, mod.r) {
+  if (lme4::isREML(mod)) {
+    mod <- lme4::refitML(mod)
+    warning("mod updated with REML = F")
+  }
+  if (inherits(mod.r, "lmerMod") && lme4::isREML(mod.r)) {
+    mod.r <- lme4::refitML(mod.r)
+    warning("mod.r updated with REML = F")
+  }
+  R2_lik.lm(mod, mod.r)
+}
 
 R2_lik.glm <- function(mod, mod.r) {
   fam <- family(mod)$family
   discrete <- fam %in% c("binomial", "poisson") || grepl("^Negative Binomial", fam)
   likelihood_r2(model_loglik(mod), model_loglik(mod.r), stats::nobs(mod), discrete)
 }
-
-R2_lik.glmerMod <- R2_lik.glm
 
 R2_lik.phylolm <- function(mod, mod.r) {
   likelihood_r2(model_loglik(mod), model_loglik(mod.r), nrow(mod$X))

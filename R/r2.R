@@ -320,34 +320,7 @@
 
 R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "rNS", "delta"),
     lik = TRUE, resid = TRUE, pred = TRUE, ...) {
-    
-    if (all(!lik, !resid, !pred)) 
-        stop("Specify at least one of 'lik', 'resid', or 'pred' for R2")
-    
-    sigma2_d <- match.arg(sigma2_d)
-    
-    problems <- measure_problems(mod, mod.r)
-    requested <- as.logical(c(lik, resid, pred))
-    for (reason in unique(problems[requested & !is.na(problems)])) message(reason)
-    use <- requested & is.na(problems)
-    lik <- use[1]
-    resid <- use[2]
-    pred <- use[3]
-    if (is_pglmm(mod) && is.null(mod.r) && (lik || resid) && pglmm_has_null(mod)) {
-      mod.r <- pglmm_null_model(mod)
-    }
-
-    out <- rep(NA, 3)
-    names(out) <- c("R2_lik", "R2_resid", "R2_pred")
-    if (lik) 
-        out[1] <- R2_lik(mod, mod.r)
-    if (resid) 
-        out[2] <- R2_resid(mod, mod.r, sigma2_d, phy = phy)
-    if (pred) 
-        out[3] <- R2_pred(mod, mod.r, phy = phy, ...)
-    
-    out <- out[as.logical(c(lik, resid, pred))]
-    
-    return(out)
+  requested <- as.logical(c(lik, resid, pred))
+  if (!any(requested)) stop("Specify at least one of 'lik', 'resid', or 'pred' for R2")
+  calculate_r2(mod, mod.r, requested, phy, match.arg(sigma2_d), ...)
 }
-

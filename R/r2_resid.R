@@ -264,124 +264,7 @@
 #' Nakagawa S., Johnson P. C. D., Schielzeth H. 2017. The coefficient of determination R2 and intra-class correlation coefficient from generalized linear mixed-effects models revisited and expanded. Journal of the Royal Society Interface, 14.
 #' 
 R2_resid <- function(mod = NULL, mod.r = NULL, sigma2_d = c("s2w", "NS", "rNS", "delta"), phy = NULL) {
-    check_comparison(mod, mod.r)
-    mod <- as_lmer(mod)
-    mod.r <- as_lmer(mod.r)
-    
-    if (!is.element(class(mod)[1], c("lm", "glm", "lmerMod", "glmerMod", "phylolm", "gls", "pglmm", "communityPGLMM", "pglmm_compare", "binaryPGLMM"))) {
-        stop("mod must be class one of classes lm, glm, lmerMod, glmerMod, phylolm, gls, pglmm, communityPGLMM, pglmm_compare, binaryPGLMM.")
-    }
-    
-    sigma2_d <- match.arg(sigma2_d)
-    if (sigma2_d == "delta" && !pglmm_extended_resid(mod)) {
-      stop("The delta approximation is unavailable for this model.")
-    }
-
-    if (class(mod)[1] == "lm") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("lm"))) {
-            stop("mod.r must be class lm.")
-        }
-        return(R2_resid.lm(mod, mod.r))
-    }
-    
-    if (class(mod)[1] == "glm") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("glm"))) {
-            stop("mod.r must be class glm.")
-        }
-        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
-        }
-        if (!is.element(family(mod)[[1]], c("binomial", "poisson"))) {
-            stop("Sorry, but R2_resid only works for family = binomial or poisson.")
-        }
-        
-        return(R2_resid.glm(mod, mod.r, sigma2_d = sigma2_d))
-    }
-    
-    if (class(mod)[1] == "lmerMod") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("lmerMod", "lm"))) {
-            stop("mod.r must be class lmerMod or lm.")
-        }
-        return(R2_resid.lmerMod(mod, mod.r))
-    }
-    
-    if (class(mod)[1] == "glmerMod") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("glmerMod", "glm"))) {
-            stop("mod.r must be class glmerMod or glm.")
-        }
-        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
-        }
-        if (!is.element(family(mod)[[1]], c("binomial", "poisson"))) {
-            stop("Sorry, but R2_resid only works for family = binomial or poisson.")
-        }
-        
-        return(R2_resid.glmerMod(mod, mod.r, sigma2_d = sigma2_d))
-    }
-    
-    if (class(mod)[1] == "phylolm") {
-       if (!is.object(mod.r)) {
-        y <- mod$y
-        mod.r <- lm(y ~ 1)
-      }
-      if (!is.element(class(mod.r)[1], c("phylolm", "lm"))) {
-        stop("mod.r must be class phylolm or lm.")
-      }
-      return(R2_resid.phylolm(mod, mod.r, phy))
-    }
-    
-    if (class(mod)[1] == "gls") {
-      if (!is.object(mod.r)) {
-        y <- mod$fitted + mod$residuals
-        mod.r <- lm(y ~ 1)
-      }
-      if (!is.element(class(mod.r)[1], c("gls", "lm"))) {
-        stop("mod.r must be class gls or lm.")
-      }
-      
-      if(is.element(class(mod$modelStruct$corStruct)[1], c("corBrownian", "corMartins", "corGrafen", "corPagel", "corBlomberg"))){
-        return(R2_resid.gls.phylo(mod, mod.r))
-      }else{
-        stop("There is no R2_resid method for nlme models that are not phylogenetic.")
-      }
-    }
-    
-    if (is_pglmm(mod)) {
-      problem <- pglmm_resid_problem(mod, mod.r)
-      if (!is.null(problem)) stop(problem)
-      if (is.null(mod.r) && !pglmm_has_null(mod)) {
-        return(1 - glm_resid_fraction(mod, sigma2_d))
-      }
-      return(R2_resid.pglmm(mod, pglmm_reduced(mod, mod.r), sigma2_d))
-    }
-
-    if (class(mod)[1] == "binaryPGLMM") {
-        if (!is.object(mod.r)) {
-            y <- mod$y
-            if(any(y < 0 | y > 1)){
-              mod.r <- glm(cbind(y, mod$size-y) ~ 1, family = "binomial")
-            }else{
-              mod.r <- glm(y ~ 1, family = "binomial")
-            }
-         }
-        if (!is.element(class(mod.r)[1], c("binaryPGLMM", "glm"))) {
-            stop("mod.r must be class binaryPGLMM or glm.")
-        }
-        
-        return(R2_resid.binaryPGLMM(mod, mod.r, sigma2_d = sigma2_d))
-    }
+  calculate_r2(mod, mod.r, c(FALSE, TRUE, FALSE), phy, match.arg(sigma2_d), strict = TRUE)[[1]]
 }
 
 R2_resid.lm <- function(mod = NULL, mod.r = NULL) {
@@ -400,8 +283,6 @@ R2_resid.lmerMod <- function(mod = NULL, mod.r = NULL) {
     }
     1 - stats::sigma(mod)^2 / sigma2.r
 }
-
-R2_resid.glmerMod <- R2_resid.glm
 
 R2_resid.phylolm <- function(mod = NULL, mod.r = NULL, phy = NULL) {
   scaled_var <- function(m) {
@@ -455,6 +336,7 @@ R2_resid.gls.phylo <- function(mod, mod.r) {
 }
 
 R2_resid.pglmm <- function(mod, mod.r, sigma2_d) {
+  if (is.null(mod.r)) return(1 - glm_resid_fraction(mod, sigma2_d))
   if (mod$family == "gaussian") {
     return(1 - pglmm_resid_var(mod) / pglmm_resid_var(mod.r))
   }
@@ -523,7 +405,6 @@ glm_resid_fraction <- function(mod, sigma2_d) {
   sig2e / (var(eta) + s2 + sig2e)
 }
 
-R2_resid.binaryPGLMM <- R2_resid.glm
 
 # Variance of the working residuals or the geometric mean of the
 # observation-specific delta approximations on the same predictor scale.

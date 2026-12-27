@@ -441,8 +441,7 @@ pglmm_null_model <- function(mod) {
 
 # Reject comparisons on different data before R can recycle a shorter
 # response. A pglmm_compare fit may have reordered the rows by tip label.
-pglmm_reduced <- function(mod, mod.r) {
-  if (is.null(mod.r)) return(pglmm_null_model(mod))
+check_pglmm_pair <- function(mod, mod.r) {
   trials <- pglmm_trials(mod)
   if (is_pglmm(mod.r)) {
     fam <- mod.r$family
@@ -479,7 +478,7 @@ pglmm_reduced <- function(mod, mod.r) {
     stop("mod and mod.r must have the same weights or numbers of trials.")
   }
   if (!same(mod$samp_var, mod.r$samp_var, 0)) stop("mod and mod.r must have the same sampling variances.")
-  mod.r
+  invisible(NULL)
 }
 
 # Neither a working likelihood nor a restricted likelihood is the ML

@@ -83,7 +83,7 @@ as_lmer <- function(m) {
 
 validate_pair <- function(mod, mod.r) {
   if (is_pglmm(mod)) {
-    if (!is.null(mod.r)) pglmm_reduced(mod, mod.r)
+    if (!is.null(mod.r)) check_pglmm_pair(mod, mod.r)
     return(invisible(NULL))
   }
   mod <- as_lmer(mod)
@@ -100,4 +100,69 @@ validate_pair <- function(mod, mod.r) {
     stop("mod and mod.r must have the same family and link.")
   }
   check_comparison(mod, mod.r)
+}
+
+# Construct the baseline once per comparison. A constant baseline for
+# extended phyr families and prediction-only comparisons needs no fit.
+automatic_baseline <- function(mod, use) {
+  if (is_pglmm(mod)) {
+    if (!pglmm_has_null(mod) || (!any(use[1:2]) && pglmm_constant_baseline(mod))) return(NULL)
+    return(pglmm_null_model(mod))
+  }
+  if (inherits(mod, c("lm", "merMod"))) return(null_model(mod))
+  y <- if (inherits(mod, "gls")) mod$fitted + mod$residuals else mod$y
+  if (inherits(mod, c("gls", "phylolm"))) return(lm(y ~ 1))
+  if (any(y < 0 | y > 1)) y <- cbind(y, mod$size - y)
+  glm(y ~ 1, family = binomial())
+}
+
+# R2() reports unavailable measures and returns the rest. A request for
+# one measure through its own exported function fails explicitly instead.
+calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
+                         gaussian.pred = "tip_rm", strict = FALSE) {
+  mod <- as_lmer(mod)
+  mod.r <- as_lmer(mod.r)
+  problems <- measure_problems(mod, mod.r)
+  for (reason in unique(problems[requested & !is.na(problems)])) {
+    if (strict) stop(reason)
+    message(reason)
+  }
+  validate_pair(mod, mod.r)
+  use <- requested & is.na(problems)
+  out <- stats::setNames(rep(NA_real_, 3), names(problems))
+  if (!any(use)) return(out[use])
+  if (use[2] && sigma2_d == "delta" && !pglmm_extended_resid(mod)) {
+    stop("The delta approximation is unavailable for this model.")
+  }
+  if (is.null(mod.r)) mod.r <- automatic_baseline(mod, use)
+  type <- if (is_pglmm(mod)) "pglmm" else class(mod)[1]
+  if (use[1]) {
+    out[1] <- switch(type,
+      lm = , gls = R2_lik.lm(mod, mod.r),
+      glm = , glmerMod = R2_lik.glm(mod, mod.r),
+      lmerMod = R2_lik.lmerMod(mod, mod.r),
+      phylolm = R2_lik.phylolm(mod, mod.r),
+      phyloglm = R2_lik.phyloglm(mod, mod.r),
+      pglmm = R2_lik.pglmm(mod, mod.r))
+  }
+  if (use[2]) {
+    out[2] <- switch(type,
+      lm = R2_resid.lm(mod, mod.r),
+      glm = , glmerMod = , binaryPGLMM = R2_resid.glm(mod, mod.r, sigma2_d),
+      lmerMod = R2_resid.lmerMod(mod, mod.r),
+      phylolm = R2_resid.phylolm(mod, mod.r, phy),
+      gls = R2_resid.gls.phylo(mod, mod.r),
+      pglmm = R2_resid.pglmm(mod, mod.r, sigma2_d))
+  }
+  if (use[3]) {
+    out[3] <- switch(type,
+      lm = , glm = R2_pred.lm(mod, mod.r),
+      glmerMod = R2_pred.glmerMod(mod, mod.r),
+      lmerMod = R2_pred.lmerMod(mod, mod.r),
+      phylolm = R2_pred.phylolm(mod, mod.r, phy),
+      gls = R2_pred.gls(mod, mod.r),
+      binaryPGLMM = R2_pred.binaryPGLMM(mod, mod.r),
+      pglmm = R2_pred.pglmm(mod, mod.r, gaussian.pred))
+  }
+  out[use]
 }

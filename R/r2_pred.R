@@ -218,102 +218,7 @@
 #' # R2_pred(z.f.bayes)
 
 R2_pred <- function(mod = NULL, mod.r = NULL, gaussian.pred = "tip_rm", phy = NULL) {
-    check_comparison(mod, mod.r)
-    mod <- as_lmer(mod)
-    mod.r <- as_lmer(mod.r)
-    
-    if (!is.element(class(mod)[1], c("lm", "glm", "lmerMod", "glmerMod", "phylolm", 
-                                     "gls", "pglmm", "pglmm_compare", "binaryPGLMM",
-                                     "communityPGLMM"))) {
-        stop("mod must be class one of classes lm, glm, lmerMod, glmerMod, phylolm (but not phyloglm), gls, pglmm, pglmm_compare, binaryPGLMM, communityPGLMM.")
-    }
-    
-    if (class(mod)[1] == "lm") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("lm"))) {
-            stop("mod.r must be class lm.")
-        }
-        return(R2_pred.lm(mod, mod.r))
-    }
-    
-    if (class(mod)[1] == "glm") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("glm"))) {
-            stop("mod.r must be class glm.")
-        }
-        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
-        }
-        return(R2_pred.glm(mod, mod.r))
-    }
-    
-    if (class(mod)[1] == "lmerMod") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("lmerMod", "lm"))) {
-            stop("mod.r must be class lmerMod or lm.")
-        }
-        return(R2_pred.lmerMod(mod, mod.r))
-    }
-    
-    if (class(mod)[1] == "glmerMod") {
-        if (!is.object(mod.r)) {
-            mod.r <- null_model(mod)
-        }
-        if (!is.element(class(mod.r)[1], c("glmerMod", "glm"))) {
-            stop("mod.r must be class glmerMod or glm.")
-        }
-        if (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link) {
-            stop("Sorry, but mod and mod.r must be from the same family of distributions with the same link.")
-        }
-        return(R2_pred.glmerMod(mod, mod.r)[1])
-    }
-    
-    if (class(mod)[1] == "phylolm") {
-        if (!is.object(mod.r)) {
-            y <- mod$y
-            mod.r <- lm(y ~ 1)
-        }
-        if (!is.element(class(mod.r)[1], c("phylolm", "lm"))) {
-            stop("mod.r must be class phylolm or lm.")
-        }
-        return(R2_pred.phylolm(mod, mod.r, phy))
-    }
-    
-    if (class(mod)[1] == "gls") {
-      if (!is.object(mod.r)) {
-        y <- mod$fitted + mod$residuals
-        mod.r <- lm(y ~ 1)
-      }
-      if (!is.element(class(mod.r)[1], c("gls", "lm"))) {
-        stop("mod.r must be class gls or lm.")
-      }
-      return(R2_pred.gls(mod, mod.r))
-    }
-
-    if (is_pglmm(mod)) {
-      return(R2_pred.pglmm(mod, mod.r, gaussian.pred))
-    }
-
-    if (class(mod)[1] == "binaryPGLMM") {
-      if (!is.object(mod.r)) {
-        y <- mod$y
-        if(any(y < 0 | y > 1)){
-          mod.r <- glm(cbind(y, mod$size-y) ~ 1, family = "binomial")
-        }else{
-          mod.r <- glm(y ~ 1, family = "binomial")
-        }
-      }
-      if (!is.element(class(mod.r)[1], c("binaryPGLMM", "glm"))) {
-        stop("mod.r must be class binaryPGLMM or glm.")
-      }
-      return(R2_pred.binaryPGLMM(mod, mod.r)[1])
-    }
+  calculate_r2(mod, mod.r, c(FALSE, FALSE, TRUE), phy, gaussian.pred = gaussian.pred, strict = TRUE)[[1]]
 }
 
 response_error_var <- function(m) {
@@ -331,8 +236,6 @@ response_error_var <- function(m) {
 R2_pred.lm <- function(mod, mod.r) {
   1 - response_error_var(mod) / response_error_var(mod.r)
 }
-
-R2_pred.glm <- R2_pred.lm
 
 R2_pred.lmerMod <- function(mod, mod.r) {
   1 - var(as.vector(na.omit(resid(mod)))) / var(as.vector(na.omit(resid(mod.r))))
@@ -431,7 +334,6 @@ R2_pred.pglmm <- function(mod, mod.r, gaussian.pred) {
   if (is.null(mod.r) && pglmm_constant_baseline(mod)) {
     reduced <- var(pglmm_response(mod))
   } else {
-    mod.r <- pglmm_reduced(mod, mod.r)
     reduced <- error.var(mod.r)
   }
   1 - error.var(mod) / reduced
