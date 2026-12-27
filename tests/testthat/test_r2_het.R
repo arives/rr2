@@ -60,3 +60,16 @@ test_that("phylogenetic variances use the scale of the covariance matrix", {
   h <- function(f) sum(f$s2r * f$scale_factors[names(f$s2r)], f$s2resid)
   expect_equal(R2_het(m, r), 1 - h(m) / h(r))
 })
+
+test_that("comparative models agree with phyr's total heterogeneity", {
+  skip_if_not("samp_var" %in% names(formals(phyr::pglmm_compare)))
+  skip_if_not("pglmm_heterogeneity" %in% getNamespaceExports("phyr"))
+  set.seed(401)
+  tree <- ape::rcoal(nrow(d), tip.label = rownames(d))
+  d$y <- d$y + ape::rTraitCont(tree, sigma = 2)[rownames(d)]
+  fit <- function(f) suppressMessages(phyr::pglmm_compare(f, data = d, phy = tree, samp_var = vi))
+  m <- fit(y ~ x)
+  r <- fit(y ~ 1)
+  h <- function(f) phyr::pglmm_heterogeneity(f)$table["total", "Variance"]
+  expect_equal(R2_het(m, r), 1 - h(m) / h(r))
+})

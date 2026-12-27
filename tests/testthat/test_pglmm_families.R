@@ -100,3 +100,11 @@ test_that("varying zero inflation is excluded in either position", {
   expect_equal(names(ans), c("R2_lik", "R2_pred"))
   expect_equal(ans[["R2_pred"]], R2_pred(m, r))
 })
+
+test_that("beta-binomial trial weights and two-column counts agree", {
+  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  m <- phyr::pglmm(cbind(k, n - k) ~ x + (1 | site), d, family = "betabinomial", REML = FALSE)
+  r <- phyr::pglmm(k / n ~ x + (1 | site), d, family = "betabinomial", weights = n, REML = FALSE)
+  expect_equal(R2_resid(m, r), 0, tolerance = 1e-6)
+  expect_equal(R2_resid(m, r, sigma2_d = "delta"), 0, tolerance = 1e-6)
+})
