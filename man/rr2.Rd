@@ -6,8 +6,17 @@
 \alias{rr2}
 \title{rr2: An R package to calculate R2s for regression models}
 \description{
-The rr2 package provides methods to calculate R2 for models with correlated errors, 
-including Phylogenetic GLS, Phylogenetic Logistic Regression, LMMs, GLMM, and PGLMM.
+Total and partial R2 for regression models with correlated errors
+}
+\details{
+Compare a fitted model with a reduced model using likelihood, residual
+variation or prediction error. Supported fits include linear and
+generalized linear models, mixed models, phylogenetic regressions and
+community models.
+
+Start with \code{\link{R2}} for one comparison or \code{\link{R2_compare}}
+for several. \code{\link{R2_diagnostics}} shows which measures a fit
+supports and \code{\link{R2_boot}} gives bootstrap intervals.
 }
 \seealso{
 Useful links:

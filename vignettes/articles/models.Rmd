@@ -42,6 +42,29 @@ reduced <- nlme::gls(mpg ~ wt, data = mtcars, method = "ML")
 R2(full, reduced)
 ```
 
+## Let each negative binomial model estimate its shape
+
+The function `glmer.nb()` estimates the shape of the negative binomial
+distribution. Calling `update()` on its result keeps that shape fixed,
+so the reduced model is not fitted on equal terms. rr2 warns about such
+a pair. Call `glmer.nb()` again instead. The data are counts of ticks on
+red grouse chicks, with a random intercept for each brood.
+
+```{r shape, warning=TRUE}
+ticks <- lme4::grouseticks
+full <- lme4::glmer.nb(TICKS ~ YEAR + (1 | BROOD), data = ticks)
+updated <- update(full, . ~ . - YEAR)
+R2_lik(full, updated)
+
+refitted <- lme4::glmer.nb(TICKS ~ 1 + (1 | BROOD), data = ticks)
+R2_lik(full, refitted)
+```
+
+The two values nearly agree here because the shape hardly changes. In
+other data the difference can be larger.
+
+## Know what the diagnostics cannot tell you
+
 A measure marked available can still be undefined for particular data.
 For example, prediction R² divides by the variance of the baseline
 prediction errors. If those errors are constant, the denominator is zero.

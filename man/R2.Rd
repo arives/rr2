@@ -47,7 +47,8 @@ models also support \code{"delta"}.}
 
 \item{pred}{Whether to calculate R2_pred; default is TRUE.}
 
-\item{...}{Additional arguments for `R2_pred()`. `gaussian.pred = "tip_rm"` or `gaussian.pred = "nearest_node"`.}
+\item{...}{The argument \code{gaussian.pred} of \code{\link{R2_pred}},
+either \code{"tip_rm"} (default) or \code{"nearest_node"}.}
 }
 \value{
 A named numeric vector of the available R2s requested.
@@ -58,12 +59,22 @@ reduced model. See \code{\link{R2_lik}}, \code{\link{R2_resid}} and
 \code{\link{R2_pred}} for the definitions.
 }
 \details{
+The three measures answer different questions and need not agree.
+\itemize{
+  \item \code{\link{R2_lik}}: how much does the likelihood improve?
+  \item \code{\link{R2_resid}}: how much does residual variation decrease?
+  \item \code{\link{R2_pred}}: how much does the variance of the
+    prediction errors decrease?
+}
+
 Omit \code{mod.r} for total R2. \code{R2(mod)} gives the same
 values as \code{\link{R2_compare}(mod, list(total = NULL))}, which returns
-them as a row of a data frame and can add partial R2s in further rows. To measure the partial contribution
-of a predictor or random effect, refit the model without that term on the
-same observations. Each partial R2 depends on its reduced model. The partial
-values need not add up to the total and can be negative.
+them as a row of a data frame and can add partial R2s in further rows.
+
+To measure the partial contribution of a predictor or random effect,
+refit the model without that term on the same observations. Each partial
+R2 depends on its reduced model. The partial values need not add up to
+the total and can be negative.
 
 Fit both models on a common set of complete cases and retain their row
 names. Removing a predictor can otherwise restore observations that had
@@ -71,10 +82,13 @@ missing values. Use maximum likelihood when comparing fixed effects.
 See \code{\link{R2_lik}} for restrictions on likelihood comparisons.
 For worked examples see the README and the articles on the package website.
 
+\code{R2()} omits unavailable measures with a message.
+}
+\section{Automatic baselines}{
+
 For Gaussian, binomial, Poisson, negative binomial and Gamma phyr fits,
 the automatic reduced model retains the offset, weights and link and
-has an intercept and no random effects. \code{R2()} omits unavailable
-measures with a message.
+has an intercept and no random effects.
 
 For beta, beta-binomial, zero-inflated and known sampling variance models,
 supply a reduced model for likelihood comparisons or when the offset varies.
@@ -95,6 +109,7 @@ Supported families are Gaussian, binomial, Poisson, Gamma, beta,
 beta-binomial and negative binomial (\code{nbinom1}, \code{nbinom2}
 and \code{nbinom12}). See \code{\link{R2_resid}} for restrictions.
 }
+
 \examples{
 # Total R2, then the partial R2 of a predictor and of a random effect
 d <- lme4::sleepstudy
@@ -123,8 +138,6 @@ Ives A.R. 2019. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. S
 \code{\link{R2_compare}} for multiple baselines,
   \code{\link{R2_diagnostics}} for availability and
   \code{\link{R2_boot}} for confidence intervals.
-
-MuMIn, lme4, ape, phylolm, phyr, pez
 }
 \author{
 Daijiang Li and Anthony R. Ives

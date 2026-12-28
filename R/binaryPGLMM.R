@@ -1,20 +1,54 @@
-#' Phylogenetic GLM for binary data
+#' Phylogenetic generalized linear mixed model for binary data
 #'
-#' Fitting phylogenetic generalized linear models for binary data (0 and 1).
+#' Fit a logistic regression with a phylogenetic random effect. This is
+#' \code{ape::binaryPGLMM} modified to return the components needed by
+#' \code{\link{R2_resid}} and \code{\link{R2_pred}}.
 #'
-#' @param formula Regression formula.
+#' @param formula Regression formula with a response of 0 and 1.
 #' @param data Data frame with one row per tip. Use tip labels as row
 #'   names. With default sequential row names, tree order is assumed
 #'   when these names do not match the labels.
-#' @param phy Phylogenetic tree of type phylo with branch lengths.
-#' @param s2.init Initial variance values for random terms, default is 0.1.
-#' @param B.init Initial coefficient values for fixed terms, if not provided, will use those from \code{lm}.
-#' @param tol.pql Tolerance value, default is 10^-6.
-#' @param maxit.pql The number of iterations, default is 200.
-#' @param maxit.reml The number of iterations for optim, default is 100.
-#' @return A large list with class as \code{binaryPGLMM}.
+#' @param phy Phylogenetic tree of class \code{phylo} with branch lengths.
+#' @param s2.init Initial variance of the phylogenetic random effect.
+#' @param B.init Initial fixed-effect coefficients. By default they are
+#'   taken from \code{glm(family = "binomial")}.
+#' @param tol.pql Convergence tolerance for the coefficients and variance.
+#' @param maxit.pql Maximum number of PQL iterations.
+#' @param maxit.reml Maximum number of iterations of \code{optim} for the
+#'   variance in each PQL step.
+#' @return A list of class \code{binaryPGLMM}. The main components are
+#'   \item{B, B.se, B.zscore, B.pvalue}{Fixed-effect coefficients, their
+#'     standard errors and approximate Wald tests.}
+#'   \item{s2}{Variance of the phylogenetic random effect, multiplying
+#'     \code{VCV}.}
+#'   \item{P.H0.s2}{P value of an approximate likelihood ratio test of
+#'     \code{s2 = 0}, using the likelihood of the working model.}
+#'   \item{mu, b}{Fitted probabilities and random effects in tree order.}
+#'   \item{VCV}{Phylogenetic covariance matrix, scaled to a determinant of one.}
+#'   \item{convergeflag}{\code{"converged"} or a message.}
+#' @details The model is fitted by penalized quasi-likelihood, with REML
+#'   for the variance. It has no likelihood that \code{\link{R2_lik}} could
+#'   use. Rows of \code{data} are matched to the tree and the returned
+#'   components follow the postorder tree in \code{phy}. To compare with a
+#'   model without the phylogeny, use a binomial \code{glm} as the reduced
+#'   model.
+#' @references Ives A. R., Garland T., Jr. 2014. Phylogenetic regression for binary dependent variables. In: Garamszegi LZ editor. Modern Phylogenetic Comparative Methods and Their Application in Evolutionary Biology. Berlin Heidelberg, Springer-Verlag, p. 231-261.
+#' @seealso \code{\link{R2}}, \code{phylolm::phyloglm} for a phylogenetic
+#'   logistic regression that supports likelihood R2
 #' @export
+#' @examples
+#' set.seed(1)
+#' phy <- ape::compute.brlen(ape::rtree(60), method = "Grafen")
+#' d <- data.frame(x = rnorm(60), row.names = phy$tip.label)
+#' effect <- ape::rTraitCont(phy, sigma = 3)[phy$tip.label]
+#' d$y <- rbinom(60, 1, inv.logit(d$x + effect))
+#' m <- binaryPGLMM(y ~ x, d, phy)
+#' m$convergeflag
+#' cbind(estimate = m$B[, 1], se = m$B.se[, 1])
 #'
+#' # Contributions of the predictor and of the phylogeny
+#' R2(m, binaryPGLMM(y ~ 1, d, phy))
+#' R2(m, glm(y ~ x, data = d, family = binomial()))
 binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NULL,
     tol.pql = 10^-6, maxit.pql = 200, maxit.reml = 100) {
 

@@ -1,8 +1,9 @@
 #' Calculate R2_resid
 #'
-#' Calculate partial and total R2s for LMM, GLMM, PGLS, and PGLMM using R2_resid, an extension of ordinary least-squares (OLS) R2s. For LMMs and GLMMs, R2_resid is related to the method proposed by Nakagawa and Schielzeth (2013).
-#' 
-
+#' Measure how much the full model reduces the residual variation, extending
+#' the R2 of ordinary least squares. For mixed models it is related to the
+#' method of Nakagawa and Schielzeth (2013).
+#'
 #' @param mod A model fitted with \code{glmmTMB}, \code{lm}, \code{glm}, \code{lmer},
 #'   \code{glmer}, \code{lme}, \code{phylolm}, phylogenetic \code{gls},
 #'   \code{pglmm}, \code{pglmm_compare} or \code{rr2::binaryPGLMM}.
@@ -15,9 +16,12 @@
 #' @details For a measure of residual variation \eqn{S}, the partial R2 is
 #' \deqn{R^2_{resid} = 1 - S_f / S_r,}
 #' where the subscripts denote the full and reduced models. Omit
-#' \code{mod.r} to compare with an intercept-only model.
+#' \code{mod.r} to compare with an intercept-only model. The definition of
+#' \eqn{S} depends on the model, as described below. For \code{lm} the
+#' result is the usual R2 or partial R2.
 #'
-#' \strong{Gaussian mixed models.} For \code{lmer} and community
+#' @section Gaussian mixed models:
+#' For \code{lmer} and community
 #' \code{pglmm} models, \eqn{S} is the residual variance. For a reduced
 #' \code{lm} it is the residual sum of squares divided by the sample size.
 #' For \code{nlme::lme}, use the mean of the fitted within-group
@@ -26,7 +30,8 @@
 #' For an independent weighted \code{lm} baseline, multiply its ML scale
 #' estimate by the mean inverse weight. Use ML when fixed effects differ.
 #'
-#' \strong{Phylogenetic regression.} For \code{phylolm} and phylogenetic
+#' @section Phylogenetic regression:
+#' For \code{phylolm} and phylogenetic
 #' \code{gls}, scale the variance by the total branch length of the
 #' transformed tree divided by its number of tips. Gaussian
 #' \code{pglmm_compare} models add the scaled phylogenetic variance to the
@@ -45,7 +50,8 @@
 #' \code{nlme::varFixed}. An independent reduced \code{gls} or \code{lm}
 #' uses the mean fitted marginal variance across the observations.
 #'
-#' \strong{Generalized mixed models.} For GLMs, GLMMs and non-Gaussian
+#' @section Generalized mixed models:
+#' For GLMs, GLMMs and non-Gaussian
 #' PGLMMs use the fraction
 #' \deqn{S = \sigma_d^2 / (\sigma_x^2 + \sigma_b^2 + \sigma_d^2).}
 #' Here \eqn{\sigma_x^2} is the variance of the fixed linear predictor,
@@ -69,7 +75,8 @@
 #' log-log links and for Poisson, negative binomial and Gamma fits, which
 #' reject the other options.
 #'
-#' \strong{glmmTMB.} For identity-link Gaussian fits, use the mean fitted
+#' @section Models fitted by glmmTMB:
+#' For identity-link Gaussian fits, use the mean fitted
 #' residual variance, including dispersion covariates. For other supported
 #' families use working residuals and the mean diagonal of \eqn{ZGZ^T}.
 #' For constant zero inflation in discrete models, multiply the conditional
@@ -78,7 +85,8 @@
 #' have no residual R2 here. Ordinary binomial fits also support the
 #' link-specific alternatives above.
 #'
-#' \strong{Extensions for phyr models.} Beta, beta-binomial and constant
+#' @section Extensions for phyr models:
+#' Beta, beta-binomial and constant
 #' zero-inflation fits extend the working-residual approach of Ives (2019).
 #' For each observation let \eqn{m} be the response mean and \eqn{D} its
 #' derivative with respect to the conditional linear predictor. Use
@@ -128,6 +136,7 @@
 #' m <- nlme::gls(y ~ x, data = d, correlation = ape::corBrownian(1, phy, form = ~sp),
 #'                weights = nlme::varFixed(~tip_var), method = "ML")
 #' R2_resid(m, lm(y ~ x, data = d, weights = 1 / tip_var))
+#' @seealso \code{\link{R2}}, \code{\link{R2_lik}}, \code{\link{R2_pred}}
 #' @author Anthony R. Ives
 #' @references Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028
 #' 

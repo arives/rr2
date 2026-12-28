@@ -89,6 +89,57 @@ stopifnot(isTRUE(all.equal(manual, score[["R2_pred"]])))
 manual
 ```
 
+## Supply the tree used in the fit
+
+A `phylolm` object does not store its tree. Without `phy`, `R2()` returns
+the likelihood measure only. A tree with the right tip labels in the wrong
+places would give wrong values, so rr2 recomputes the log-likelihood
+of the fit and warns if the supplied tree does not reproduce it.
+
+```{r wrong-tree, warning=TRUE}
+wrong_tree <- flowerTree
+wrong_tree$tip.label <- rev(wrong_tree$tip.label)
+R2_pred(brownian, independent, phy = wrong_tree)
+```
+
+## Ask whether the model could produce these data
+
+The bootstrap simulates flower sizes from the fitted Brownian model on
+the same tree and repeats the comparison.
+
+```{r bootstrap}
+b <- R2_boot(brownian, independent, phy = flowerTree, nsim = 500, seed = 7)
+b$intervals
+```
+
+```{r outside, include=FALSE}
+stopifnot(all(b$intervals$estimate > b$intervals$upper), all(b$intervals$used == 500))
+```
+
+All three estimates lie **above** their intervals. This is no error in the
+calculation. The draws show which R² values are typical when the Brownian
+model is true. In this run, `r sum(b$draws[, "R2_lik"] >= score[["R2_lik"]])` of the
+`r b$nsim` draws reach the observed likelihood R². The real flowers show a
+stronger contrast than this model usually generates.
+
+Standardized differences between sister lineages help to find the reason.
+Under Brownian motion they are independent draws from one normal
+distribution.
+
+```{r contrasts}
+log_size <- setNames(flowers$log_transformed_size, tips)
+contrasts <- ape::pic(log_size, ape::multi2di(flowerTree))
+round(sort(abs(contrasts) / sqrt(mean(contrasts^2)), decreasing = TRUE)[1:4], 2)
+```
+
+One contrast is much larger than the others. It separates the lineage with
+the giant flowers in the figure from its relatives. A constant rate of
+Brownian evolution describes such a jump poorly. Report this misfit along
+with the R² values, and do not use the interval as a measure of their
+uncertainty.
+
+## Limits of this comparison
+
 For a new clade, hold out that clade and refit the model to assess
 generalization. The calculation above uses parameters estimated on the
 full tree. For other evolutionary models or fits with measurement error,

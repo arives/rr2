@@ -16,9 +16,17 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
-#' The rr2 package provides methods to calculate R2 for models with correlated errors, 
-#' including Phylogenetic GLS, Phylogenetic Logistic Regression, LMMs, GLMM, and PGLMM.
-#'  
+#' Total and partial R2 for regression models with correlated errors
+#'
+#' Compare a fitted model with a reduced model using likelihood, residual
+#' variation or prediction error. Supported fits include linear and
+#' generalized linear models, mixed models, phylogenetic regressions and
+#' community models.
+#'
+#' Start with \code{\link{R2}} for one comparison or \code{\link{R2_compare}}
+#' for several. \code{\link{R2_diagnostics}} shows which measures a fit
+#' supports and \code{\link{R2_boot}} gives bootstrap intervals.
+#'
 #' @name rr2
 "_PACKAGE"
 
@@ -28,12 +36,22 @@
 #' reduced model. See \code{\link{R2_lik}}, \code{\link{R2_resid}} and
 #' \code{\link{R2_pred}} for the definitions.
 #'
-#' @details Omit \code{mod.r} for total R2. \code{R2(mod)} gives the same
+#' @details The three measures answer different questions and need not agree.
+#' \itemize{
+#'   \item \code{\link{R2_lik}}: how much does the likelihood improve?
+#'   \item \code{\link{R2_resid}}: how much does residual variation decrease?
+#'   \item \code{\link{R2_pred}}: how much does the variance of the
+#'     prediction errors decrease?
+#' }
+#'
+#' Omit \code{mod.r} for total R2. \code{R2(mod)} gives the same
 #' values as \code{\link{R2_compare}(mod, list(total = NULL))}, which returns
-#' them as a row of a data frame and can add partial R2s in further rows. To measure the partial contribution
-#' of a predictor or random effect, refit the model without that term on the
-#' same observations. Each partial R2 depends on its reduced model. The partial
-#' values need not add up to the total and can be negative.
+#' them as a row of a data frame and can add partial R2s in further rows.
+#'
+#' To measure the partial contribution of a predictor or random effect,
+#' refit the model without that term on the same observations. Each partial
+#' R2 depends on its reduced model. The partial values need not add up to
+#' the total and can be negative.
 #'
 #' Fit both models on a common set of complete cases and retain their row
 #' names. Removing a predictor can otherwise restore observations that had
@@ -41,10 +59,12 @@
 #' See \code{\link{R2_lik}} for restrictions on likelihood comparisons.
 #' For worked examples see the README and the articles on the package website.
 #'
+#' \code{R2()} omits unavailable measures with a message.
+#'
+#' @section Automatic baselines:
 #' For Gaussian, binomial, Poisson, negative binomial and Gamma phyr fits,
 #' the automatic reduced model retains the offset, weights and link and
-#' has an intercept and no random effects. \code{R2()} omits unavailable
-#' measures with a message.
+#' has an intercept and no random effects.
 #'
 #' For beta, beta-binomial, zero-inflated and known sampling variance models,
 #' supply a reduced model for likelihood comparisons or when the offset varies.
@@ -89,7 +109,8 @@
 #' @param lik Whether to calculate R2_lik; default is TRUE.
 #' @param resid Whether to calculate R2_resid; default is TRUE.
 #' @param pred Whether to calculate R2_pred; default is TRUE.
-#' @param ... Additional arguments for `R2_pred()`. `gaussian.pred = "tip_rm"` or `gaussian.pred = "nearest_node"`.
+#' @param ... The argument \code{gaussian.pred} of \code{\link{R2_pred}},
+#'   either \code{"tip_rm"} (default) or \code{"nearest_node"}.
 #' @return A named numeric vector of the available R2s requested.
 #' @seealso \code{\link{R2_compare}} for multiple baselines,
 #'   \code{\link{R2_diagnostics}} for availability and
@@ -98,7 +119,6 @@
 #' @references Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028
 #' 
 #' Ives A.R. 2019. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
-#' @seealso MuMIn, lme4, ape, phylolm, phyr, pez
 #' @export
 #' @examples
 #' # Total R2, then the partial R2 of a predictor and of a random effect

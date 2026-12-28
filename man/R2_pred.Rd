@@ -35,38 +35,50 @@ A numeric prediction R2. A negative value means the full model
   has larger prediction error variance than the reduced model.
 }
 \description{
-Calculate partial and total R2s for LMM, GLMM, PGLS, and PGLMM using R2_pred, an R2 based on the variance of the difference between the observed and predicted values of a fitted model.
+Measure how much the full model reduces the variance of the differences
+between observed and predicted responses, relative to a reduced model.
 }
 \details{
 For full and reduced predictions on the response scale,
 \deqn{R^2_{pred} = 1 - var(y - \hat y_f)/var(y - \hat y_r).}
 With a constant intercept-only prediction the denominator is \eqn{var(y)}.
+The squared correlation of observed and predicted values generally
+differs from this measure.
+
+All parameters are estimated from the full data, including the
+observation being predicted. Use independent validation to assess
+prediction for new sites, subjects or species.
+
 For grouped binomial data, compare proportions with fitted probabilities.
-For \code{lm}, \code{glm} and \code{glmer}, omit zero-weight rows. Positive weights
-affect the fitted model and each retained row contributes one error.
-For zero-inflated phyr and \code{glmmTMB} models the predicted mean includes the probability
-of an extra zero. Non-Gaussian phyr models use fitted means.
-
-For \code{nlme::lme}, predictions include the fitted random effects.
-With correlated errors, each remaining residual is predicted from the
-others in its correlation block, accounting for the variance function.
-
-For \code{phylolm}, \code{gls} and Gaussian phyr models with
-\code{gaussian.pred = "tip_rm"}, each residual is predicted conditionally
-on the others using the fitted covariance matrix. The parameters are
-estimated from the full data. For Gaussian community models the predicted
-response includes the fixed effects and any offset as well as the predicted
-residual. For older phyr fits storing the precision matrix, rr2 computes
-the errors directly to avoid using residuals as response predictions.
-\code{phyr::pglmm_predicted_values()} itself defaults to \code{"nearest_node"}.
-Specify the same method when comparing results. Squared correlation of
-observed and predicted values generally differs from prediction R2.
-
-For \code{phylolm} the covariance includes
-the shared root edge, OU tip multipliers and independent measurement
-variance when present. Use independent validation to assess
-prediction for new sites or species.
+For \code{lm}, \code{glm} and \code{glmer}, omit zero-weight rows. Positive
+weights affect the fitted model and each retained row contributes one error.
 }
+\section{Predictions by model}{
+
+\describe{
+  \item{\code{lmer}, \code{glmer}, \code{glmmTMB}}{Fitted means
+    including the estimated random effects.}
+  \item{\code{nlme::lme}}{As above. With correlated errors, each
+    remaining residual is also predicted from the others in its
+    correlation block, accounting for the variance function.}
+  \item{\code{phylolm}, \code{gls}}{Each residual is predicted from the
+    others using the fitted covariance matrix. For \code{phylolm} this
+    includes the shared root edge, OU tip multipliers and independent
+    measurement variance when present.}
+  \item{Gaussian phyr models}{By default as for \code{gls}, adding the
+    fixed effects and any offset to the predicted residual. With
+    \code{gaussian.pred = "nearest_node"}, as for \code{lmer}.}
+  \item{Non-Gaussian phyr models}{Fitted means.}
+}
+For zero-inflated phyr and \code{glmmTMB} models the predicted mean
+includes the probability of an extra zero.
+
+\code{phyr::pglmm_predicted_values()} itself defaults to
+\code{"nearest_node"}. Specify the same method when comparing results.
+For older phyr fits storing the precision matrix, rr2 computes the
+errors directly to avoid using residuals as response predictions.
+}
+
 \examples{
 # Partial R2 of temperature in a community model with species and sites
 set.seed(42)
@@ -86,7 +98,7 @@ Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression mode
 Ives A.R. 2019. R2s for Correlated Data: Phylogenetic Models, LMMs, and GLMMs. Systematic Biology, Volume 68, Issue 2, March 2019, Pages 234-251. DOI:10.1093/sysbio/syy060
 }
 \seealso{
-MuMIn, lme4, ape, phylolm, pez
+\code{\link{R2}}, \code{\link{R2_lik}}, \code{\link{R2_resid}}
 }
 \author{
 Anthony R. Ives

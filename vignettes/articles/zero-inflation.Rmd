@@ -89,6 +89,7 @@ R2(no_zero, neither)
 ```
 
 Here adding mining status improves likelihood R² while the residual
-fraction increases. The negative partial residual R² reports that
-increase. Avoid truncating it to zero or adding it to another term's
+fraction increases by about
+`r round(-100 * R2_resid(no_zero, neither))`%. The negative partial
+residual R² reports that increase. Avoid truncating it to zero or adding it to another term's
 partial R².

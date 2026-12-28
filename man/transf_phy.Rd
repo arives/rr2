@@ -7,9 +7,9 @@
 transf_phy(phylolmMod, phy)
 }
 \arguments{
-\item{phylolmMod}{A fitted phylolm model.}
+\item{phylolmMod}{A model fitted by \code{phylolm::phylolm}.}
 
-\item{phy}{A phylogeny with class 'phylo'.}
+\item{phy}{The phylogeny of class \code{phylo} used in the fit.}
 }
 \value{
 A transformed phylogeny restricted to the tips in the fit.
@@ -17,5 +17,26 @@ A transformed phylogeny restricted to the tips in the fit.
   multipliers used for prediction. Measurement error is also separate.
 }
 \description{
-Using a fitted phylolm model to transform branch lengths of a phylogeny
+Rescale the branch lengths of a phylogeny according to the fitted
+evolutionary model, such as Pagel's lambda or Ornstein-Uhlenbeck.
+}
+\details{
+\code{\link{R2_resid}} and \code{\link{R2_pred}} apply this
+  transformation themselves. Supply the original tree to them. Fits with
+  \code{model = "GC"} or \code{input_error} are not supported.
+}
+\examples{
+data("flowerTree", package = "phylolm")
+data("flowerSize", package = "phylolm")
+m <- phylolm::phylolm(log_transformed_size ~ 1, data = flowerSize,
+                      phy = flowerTree, model = "OUrandomRoot")
+m$optpar # estimate of alpha
+ou_tree <- transf_phy(m, flowerTree)
+
+# Compare the relative branch lengths. The estimate of alpha is small,
+# so the recent branches become only slightly longer.
+old <- par(mfrow = c(1, 2))
+ape::plot.phylo(flowerTree, show.tip.label = FALSE, main = "Original")
+ape::plot.phylo(ou_tree, show.tip.label = FALSE, main = "OU")
+par(old)
 }
