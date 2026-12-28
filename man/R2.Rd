@@ -16,7 +16,7 @@ R2(
 )
 }
 \arguments{
-\item{mod}{A fitted \code{lm}, \code{glm}, \code{lmerMod}, \code{glmerMod},
+\item{mod}{A fitted \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
 \code{phylolm}, \code{phyloglm}, \code{gls}, \code{binaryPGLMM},
 \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.}
 

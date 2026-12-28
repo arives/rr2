@@ -7,7 +7,7 @@
 R2_lik(mod = NULL, mod.r = NULL)
 }
 \arguments{
-\item{mod}{A model fitted with \code{lm}, \code{glm}, \code{lmer},
+\item{mod}{A model fitted with \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmer},
 \code{glmer}, \code{phylolm}, \code{phyloglm}, \code{gls},
 \code{pglmm} or \code{pglmm_compare}.}
 
@@ -30,7 +30,8 @@ For discrete responses, including binomial and Poisson GLMs, divide
 by \eqn{1-\exp(2\ell_r/n)} following Nagelkerke (1991) and Ives (2019).
 For a partial R2 the denominator uses the supplied reduced model.
 Continuous densities can exceed one, so Gaussian, Gamma and beta models
-use the unscaled expression. For Gamma GLMs the common shape is estimated
+use the unscaled expression. For \code{MASS::glm.nb} the reduced fit
+estimates its own shape. For Gamma GLMs the common shape is estimated
 by maximum likelihood. For \code{lm} and \code{glm}, \eqn{n} counts
 rows of positive weight, including one row per nonempty binomial group.
 

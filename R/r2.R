@@ -53,7 +53,7 @@
 #' For Bayesian phyr fits, residual and prediction R2 use the fitted
 #' posterior summaries. They do not give posterior intervals for R2.
 #'
-#' @param mod A fitted \code{lm}, \code{glm}, \code{lmerMod}, \code{glmerMod},
+#' @param mod A fitted \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
 #'   \code{phylolm}, \code{phyloglm}, \code{gls}, \code{binaryPGLMM},
 #'   \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.
 #' @param mod.r Optional reduced model fitted to the same response and observations.

@@ -94,15 +94,7 @@ response_refitter <- function(m, phy) {
     return(function(y) {
       names(y) <- rownames(X)
       f <- if (ncol(X)) y ~ X - 1 else y ~ 0
-      if (inherits(m, "negbin")) {
-        # A reduced glm.nb paired with phyr must re-estimate its shape.
-        if (!is.null(offset)) {
-          o <- offset
-          offset <- stats::offset
-          f <- stats::update.formula(f, . ~ . + offset(o))
-        }
-        return(MASS::glm.nb(f, weights = w, control = m$control))
-      }
+      if (inherits(m, "negbin")) return(fit_nb(f, w, offset, m))
       if (inherits(m, "glm")) {
         return(glm(f, family = family(m), weights = w, offset = offset, control = m$control))
       }

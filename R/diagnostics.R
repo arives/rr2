@@ -15,8 +15,8 @@ measure_problems <- function(mod, mod.r) {
     problems[2:3] <- "Models of class phyloglm only have a R2_lik method."
   }
   if (inherits(mod, c("glm", "glmerMod")) &&
-      !family(mod)$family %in% c("binomial", "poisson")) {
-    problems[2] <- "R2_resid for glm and glmer requires a binomial or Poisson model."
+      !inherits(mod, "negbin") && !family(mod)$family %in% c("binomial", "poisson", "Gamma")) {
+    problems[2] <- "R2_resid for glm and glmer requires a binomial, Poisson, Gamma or MASS::glm.nb model."
   }
   if (inherits(mod, "gls") && !inherits(mod$modelStruct$corStruct,
       c("corBrownian", "corMartins", "corGrafen", "corPagel", "corBlomberg"))) {
@@ -53,6 +53,7 @@ fit_method <- function(m) {
 }
 
 baseline_class <- function(mod) {
+  if (inherits(mod, "negbin")) return("glm.nb")
   if (is_pglmm(mod)) {
     if (!pglmm_has_null(mod)) return(if (pglmm_constant_baseline(mod)) "constant" else "required")
     if (mod$family == "nbinomial") return("glm.nb")

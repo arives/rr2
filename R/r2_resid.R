@@ -6,7 +6,8 @@
 #' @param mod A model fitted with \code{lm}, \code{glm}, \code{lmer},
 #'   \code{glmer}, \code{phylolm}, phylogenetic \code{gls},
 #'   \code{pglmm}, \code{pglmm_compare} or \code{rr2::binaryPGLMM}.
-#'   GLMs and \code{glmer} models must use the binomial or Poisson family.
+#'   GLMs and \code{glmer} models can use the binomial, Poisson or Gamma
+#'   family. Negative binomial GLMs fitted with \code{MASS::glm.nb} are supported.
 #' @inheritParams R2
 #' @return A numeric residual R2.
 #' @export
@@ -60,7 +61,7 @@
 #' binomial data, \eqn{y} is a proportion. For a logit link, \code{"NS"}
 #' uses \eqn{\pi^2/3} and \code{"rNS"} uses \eqn{0.8768809\pi^2/3}.
 #' For probit, \code{"NS"} uses one. Use \code{"s2w"} for complementary
-#' log-log links and for Poisson, negative binomial and Gamma phyr fits.
+#' log-log links and for Poisson, negative binomial and Gamma fits.
 #'
 #' \strong{Extensions for phyr models.} Beta, beta-binomial and constant
 #' zero-inflation fits extend the working-residual approach of Ives (2019).
@@ -479,8 +480,11 @@ glm_sig2e <- function(y, mu, family, link, sigma2_d) {
     if (sigma2_d == "NS") return(pi^2 / 3)
     return(0.8768809 * pi^2 / 3)
   }
+  if ((family == "Gamma" || grepl("^Negative Binomial", family)) && sigma2_d != "s2w") {
+    stop("Use sigma2_d = 's2w' for this family.")
+  }
   if (link == "log") return(stats::var((y - mu) / mu))
-  if (family == "poisson") {
+  if (family %in% c("poisson", "Gamma") || grepl("^Negative Binomial", family)) {
     g <- stats::make.link(link)
     return(stats::var((y - mu) / g$mu.eta(g$linkfun(mu))))
   }

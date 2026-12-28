@@ -15,7 +15,8 @@ R2_resid(
 \item{mod}{A model fitted with \code{lm}, \code{glm}, \code{lmer},
 \code{glmer}, \code{phylolm}, phylogenetic \code{gls},
 \code{pglmm}, \code{pglmm_compare} or \code{rr2::binaryPGLMM}.
-GLMs and \code{glmer} models must use the binomial or Poisson family.}
+GLMs and \code{glmer} models can use the binomial, Poisson or Gamma
+family. Negative binomial GLMs fitted with \code{MASS::glm.nb} are supported.}
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
 Use the same family, link, prior weights and numbers of trials. The
@@ -86,7 +87,7 @@ The default \code{"s2w"} uses the variance of working residuals,
 binomial data, \eqn{y} is a proportion. For a logit link, \code{"NS"}
 uses \eqn{\pi^2/3} and \code{"rNS"} uses \eqn{0.8768809\pi^2/3}.
 For probit, \code{"NS"} uses one. Use \code{"s2w"} for complementary
-log-log links and for Poisson, negative binomial and Gamma phyr fits.
+log-log links and for Poisson, negative binomial and Gamma fits.
 
 \strong{Extensions for phyr models.} Beta, beta-binomial and constant
 zero-inflation fits extend the working-residual approach of Ives (2019).

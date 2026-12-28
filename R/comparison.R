@@ -106,7 +106,7 @@ validate_pair <- function(mod, mod.r) {
   }
   mod <- as_lmer(mod)
   mod.r <- as_lmer(mod.r)
-  allowed <- switch(class(mod)[1], lm = "lm", glm = "glm",
+  allowed <- switch(class(mod)[1], lm = "lm", glm = "glm", negbin = "negbin",
                     lmerMod = c("lmerMod", "lm"), glmerMod = c("glmerMod", "glm"),
                     phylolm = c("phylolm", "lm"), gls = c("gls", "lm"),
                     phyloglm = c("phyloglm", "glm"), binaryPGLMM = c("binaryPGLMM", "glm"))
@@ -114,7 +114,8 @@ validate_pair <- function(mod, mod.r) {
   if (is.null(mod.r)) return(invisible(NULL))
   if (!class(mod.r)[1] %in% allowed) stop("mod.r must be class ", paste(allowed, collapse = " or "), ".")
   if (inherits(mod, c("glm", "glmerMod")) &&
-      (family(mod)$family != family(mod.r)$family || family(mod)$link != family(mod.r)$link)) {
+      ((!inherits(mod, "negbin") && family(mod)$family != family(mod.r)$family) ||
+       family(mod)$link != family(mod.r)$link)) {
     stop("mod and mod.r must have the same family and link.")
   }
   check_comparison(mod, mod.r)
@@ -153,7 +154,7 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
     stop("The delta approximation is unavailable for this model.")
   }
   if (is.null(mod.r)) mod.r <- automatic_baseline(mod, use)
-  type <- if (is_pglmm(mod)) "pglmm" else class(mod)[1]
+  type <- if (is_pglmm(mod)) "pglmm" else if (inherits(mod, "negbin")) "glm" else class(mod)[1]
   if (use[1]) {
     out[1] <- switch(type,
       lm = , gls = R2_lik.lm(mod, mod.r),
@@ -193,10 +194,27 @@ null_model <- function(mod) {
   y <- model.response(mf)
   w <- stats::model.weights(mf)
   o <- stats::model.offset(mf)
+  if (inherits(mod, "negbin")) return(fit_nb(y ~ 1, w, o, mod))
   if (inherits(mod, c("glm", "glmerMod"))) {
     return(stats::glm(y ~ 1, weights = w, offset = o, family = family(mod)))
   }
   stats::lm(y ~ 1, weights = w, offset = o)
+}
+
+# glm.nb captures its link by substitution and takes offsets in the formula.
+# Fit a new shape for each baseline and each bootstrap sample.
+fit_nb <- function(f, w, o, mod) {
+  if (!is.null(o)) {
+    offset <- stats::offset
+    f <- stats::update.formula(f, . ~ . + offset(o))
+    env <- new.env(parent = environment(f))
+    env$o <- o
+    env$offset <- offset
+    environment(f) <- env
+  }
+  args <- list(formula = f, link = family(mod)$link, control = mod$control)
+  if (!is.null(w)) args$weights <- w
+  do.call(MASS::glm.nb, args)
 }
 
 # Response on the scale of fitted probabilities.

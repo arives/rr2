@@ -63,3 +63,41 @@ test_that("GLMM predictor variance includes the offset and fixed effects only", 
   expect_equal(R2_pred(m), 1 - var(d$incidence / d$size - fitted(m)) /
                  var(d$incidence / d$size - fitted(r)))
 })
+
+test_that("glm.nb estimates a separate shape for each likelihood and refit", {
+  set.seed(231)
+  d <- data.frame(x = rnorm(160), o = runif(160, 0, .4), w = rep(1:2, 80))
+  d$y <- rnbinom(160, mu = exp(1 + d$o + .6 * d$x), size = 2)
+  m <- MASS::glm.nb(y ~ x + offset(o), data = d, weights = w)
+  r <- MASS::glm.nb(y ~ offset(o), data = d, weights = w)
+  expect_equal(R2(m), R2(m, r))
+  expect_equal(R2_diagnostics(m)$reduced_model, "glm.nb")
+  ll <- function(f) sum(d$w * dnbinom(d$y, size = f$theta, mu = fitted(f), log = TRUE))
+  expect_equal(R2_lik(m), (1 - exp(2 * (ll(r) - ll(m)) / nrow(d))) /
+                 (1 - exp(2 * ll(r) / nrow(d))))
+  fraction <- function(f) 1 / (1 + var(predict(f)) / var(resid(f, type = "working")))
+  expect_equal(R2_resid(m), 1 - fraction(m) / fraction(r))
+  expect_equal(R2_pred(m), 1 - var(d$y - fitted(m)) / var(d$y - fitted(r)))
+  expect_equal(R2_compare(m, list(same = m))$R2_lik, 0)
+  expect_error(R2(m, glm(y ~ x, d, family = poisson())), "negbin")
+  f <- MASS::glm.nb(y ~ x, data = d, link = sqrt)
+  expect_error(R2(m, f), "family and link")
+  expect_equal(R2(f), R2(f, MASS::glm.nb(y ~ 1, data = d, link = sqrt)))
+  b <- R2_boot(f, nsim = 2, seed = 31)
+  d$y <- simulate(f, seed = 31)[[1]]
+  expect_equal(b$draws[1, ], R2(MASS::glm.nb(y ~ x, data = d, link = sqrt)))
+})
+
+test_that("Gamma residual R2 uses the fitted derivative and random effects", {
+  for (link in c("inverse", "log", "identity")) {
+    m <- glm(mpg ~ wt, mtcars, family = Gamma(link))
+    v <- var(predict(m))
+    expect_equal(R2_resid(m), v / (v + var(resid(m, type = "working"))))
+    expect_equal(R2_resid(m, m), 0)
+    expect_error(R2_resid(m, sigma2_d = "NS"), "s2w")
+  }
+  g <- lme4::glmer(Reaction ~ Days + (1 | Subject), data = lme4::sleepstudy,
+                   family = Gamma("log"))
+  v <- var(predict(g, re.form = NA)) + lme4::VarCorr(g)$Subject[1, 1]
+  expect_equal(R2_resid(g), v / (v + var(resid(g, type = "working"))))
+})
