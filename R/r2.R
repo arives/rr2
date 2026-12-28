@@ -223,24 +223,25 @@
 #' e <- signal ^ 0.5 * rTraitCont(phy.nu, model = 'BM', sigma = 1) +
 #'   (1 - signal) ^ 0.5 * rnorm(n = n)
 #' d$x <- x[match(names(e), names(x))]
-#' d$y <- b1 * x + e
+#' d$y <- b1 * d$x + e
 #' rownames(d) <- phy.nu$tip.label
 #' d$sp <- phy.nu$tip.label
 #' 
-#' weights <- diag(vcv.phylo(phy.nu))
+#' d$tip_var <- diag(vcv.phylo(phy.nu))[d$sp]
 #' z.f <- gls(y ~ x, data = d,
 #'            correlation = corPagel(1, phy.nu, form = ~sp),
-#'            weights = varFixed(~weights), method = "ML")
+#'            weights = varFixed(~tip_var), method = "ML")
 #' z.x <- gls(y ~ 1, data = d,
 #'            correlation = corPagel(1, phy.nu, form = ~sp),
-#'            weights = varFixed(~weights), method = "ML")
-#' z.v <- lm(y ~ x, weights = 1/weights, data = d)
+#'            weights = varFixed(~tip_var), method = "ML")
+#' z.v <- lm(y ~ x, weights = 1 / tip_var, data = d)
 #' 
 #' R2(z.f, z.x)
 #' R2(z.f, z.v)
 #' R2(z.f)
 #' 
 #' # PGLMM with one fixed effect ----
+#' set.seed(9)
 #' n <- 100
 #' b1 <- 1.5
 #' signal <- 2

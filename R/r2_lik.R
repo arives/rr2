@@ -153,6 +153,7 @@
 #' R2_lik(z.f)
 #' 
 #' # PGLMM with one fixed effect ----
+#' set.seed(9)
 #' n <- 100
 #' b1 <- 1.5
 #' signal <- 2
