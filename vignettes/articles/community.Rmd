@@ -1,0 +1,72 @@
+---
+title: "Separating site and species effects"
+description: "Use phyr to compare a site-level predictor with a site random intercept."
+output: rmarkdown::html_document
+---
+
+Suppose all species sampled at a site experience the same temperature.
+If we remove temperature from a model, the site intercepts can absorb
+some of the variation it explained. How much does temperature add when
+those intercepts are retained?
+
+## Simulate a crossed sampling design
+
+Each of 12 species occurs at each of 10 sites. Temperature enters the
+simulation with a coefficient of 0.8. There are 120 responses but only
+10 distinct temperature values.
+
+```{r data}
+library(rr2)
+set.seed(42)
+dat <- expand.grid(sp = factor(1:12), site = factor(1:10))
+dat$temp <- rnorm(10)[dat$site]
+dat$y <- 0.8 * dat$temp + rnorm(12)[dat$sp] +
+  rnorm(10)[dat$site] + rnorm(nrow(dat))
+```
+
+## Drop one term at a time
+
+```{r models}
+full <- phyr::pglmm(y ~ temp + (1 | sp) + (1 | site), dat, REML = FALSE)
+no_temp <- phyr::pglmm(y ~ (1 | sp) + (1 | site), dat, REML = FALSE)
+no_site <- phyr::pglmm(y ~ temp + (1 | sp), dat, REML = FALSE)
+
+baselines <- list(total = NULL, temperature = no_temp, site = no_site)
+scores <- R2_compare(full, baselines)
+scores
+```
+
+The **temperature** row asks what is gained by adding temperature after
+accounting for site and species differences. In this realization its
+partial residual R² is close to zero. Dropping temperature can change
+the estimated variance among sites while leaving the residual variance
+within sites almost unchanged. A near-zero partial residual R² is
+compatible with the nonzero coefficient used in the simulation.
+
+The **site** row keeps temperature and drops the site intercepts. A
+positive value suggests that species at a site still share variation
+beyond what the fitted temperature slope accounts for.
+
+## Change the prediction question
+
+The default `"tip_rm"` uses the other observations to predict a focal
+residual. With `"nearest_node"` the calculation uses fitted values
+conditional on estimated random effects. Compare the prediction columns
+while holding the three baselines fixed.
+
+```{r predictions}
+conditional <- R2_compare(full, baselines, lik = FALSE, resid = FALSE,
+                          gaussian.pred = "nearest_node")
+data.frame(comparison = scores$comparison,
+           tip_rm = scores$R2_pred, nearest_node = conditional$R2_pred)
+```
+
+The conditional fit can use a site's own data when estimating its
+intercept. For a study concerned with new sites, hold out entire sites
+during validation. A random split of observations may leave measurements
+from every site in the training data.
+
+For a non-Gaussian model, check `R2_diagnostics(full, no_temp)` on the
+corresponding fits. Likelihood R² requires Laplace estimation for those
+families. For the rules on beta, zero-inflated and known sampling
+variance models, see [model support](models.html).

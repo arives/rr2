@@ -8,3 +8,5 @@ src/*.dll
 misc/*
 misc/*/*
 .DS_Store
+
+/docs/

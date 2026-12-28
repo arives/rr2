@@ -1,0 +1,61 @@
+template:
+  bootstrap: 5
+  math-rendering: mathjax
+  bslib:
+    primary: "#076961"
+    link-color: "#00685F"
+    headings-color: "#173C47"
+    code-color: "#235675"
+    navbar-light-bg: "#EDF6F3"
+
+home:
+  title: R² for correlated data
+  description: >
+    Measure total and partial R² for mixed, phylogenetic and community
+    models in R. Compare likelihood, residual variation and prediction error.
+
+navbar:
+  structure:
+    left: [intro, models, articles, reference, news]
+    right: [search, github]
+  components:
+    models:
+      text: Model support
+      href: articles/models.html
+    articles:
+      text: Articles
+      menu:
+      - text: Choosing a baseline and estimating uncertainty
+        href: articles/rr2.html
+      - text: Comparing phylogenetic models
+        href: articles/phylogeny.html
+      - text: Separating site and species effects
+        href: articles/community.html
+      - text: Interpreting zero-inflated counts
+        href: articles/zero-inflation.html
+
+reference:
+- title: Compare models
+  desc: Check a baseline, compare several fits or estimate uncertainty.
+  contents:
+  - R2
+  - R2_diagnostics
+  - R2_compare
+  - R2_boot
+- title: Choose an R² measure
+  contents:
+  - R2_lik
+  - R2_resid
+  - R2_pred
+- title: Fit and transform phylogenetic models
+  contents:
+  - binaryPGLMM
+  - transf_phy
+- title: Linear regression and transformations
+  contents:
+  - partialR2
+  - partialR2adj
+  - inv.logit
+- title: Package overview
+  contents:
+  - rr2

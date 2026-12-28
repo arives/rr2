@@ -1,0 +1,40 @@
+---
+title: "Model support"
+description: "Find the R² measures available for each family and fitting method."
+output: rmarkdown::html_document
+---
+
+```{r availability, echo=FALSE, results='asis'}
+# Keep the matrix and its interpretation identical to the GitHub README.
+readme <- readLines("../../README.Rmd", encoding = "UTF-8")
+start <- match("## Which R² measures are available?", readme)
+end <- match("## Mixed models and generalized regressions", readme)
+stopifnot(start < end)
+cat(readme[start:(end - 1)], sep = "\n")
+```
+
+## Check both models before comparing them
+
+A restricted likelihood depends on the fixed-effects design. Even when
+the full model uses ML, a reduced GLS fit made with the default REML
+setting prevents a likelihood comparison.
+
+```{r restricted}
+library(rr2)
+full <- nlme::gls(mpg ~ wt + hp, data = mtcars, method = "ML")
+reduced <- nlme::gls(mpg ~ wt, data = mtcars)
+status <- R2_diagnostics(full, reduced)
+status[c("lik_status", "resid_status", "pred_status")]
+```
+
+Refit the reduced model by ML to enable likelihood R². The residual
+measure still requires a phylogenetic covariance for GLS.
+
+```{r ml}
+reduced <- nlme::gls(mpg ~ wt, data = mtcars, method = "ML")
+R2(full, reduced)
+```
+
+A measure marked available can still be undefined for particular data.
+For example, prediction R² divides by the variance of the baseline
+prediction errors. If those errors are constant, the denominator is zero.

@@ -1,0 +1,96 @@
+---
+title: "Comparing phylogenetic models"
+description: "Measure the contribution of shared ancestry while holding the fixed effects constant."
+output: rmarkdown::html_document
+---
+
+Can shared ancestry improve predictions of flower size even when two
+models have exactly the same predictors? The `phylolm` package includes
+flower diameters and a phylogeny for 25 species of Euphorbiaceae. Following
+the data supplied with that package, use the natural log of diameter in
+millimetres. See [Davis et al. (2007)](https://doi.org/10.1126/science.1135260)
+for the study behind the data.
+
+## Match observations to the tree
+
+```{r data}
+library(rr2)
+data("flowerTree", package = "phylolm")
+data("flowerSize", package = "phylolm")
+
+tips <- flowerTree$tip.label
+stopifnot(!anyDuplicated(tips), setequal(tips, rownames(flowerSize)))
+flowers <- flowerSize[tips, , drop = FALSE]
+range(flowers$flower_diameter_mm)
+```
+
+```{r tree, echo=FALSE, fig.width=7, fig.height=5.1, fig.alt="Tree of 25 species beside a log-scale dot plot of their flower diameters. The largest flowers are concentrated together on the tree."}
+tree <- ape::ladderize(flowerTree)
+par(mar = c(3.2, .4, 1.9, 1), family = "sans", bg = "white",
+    col.axis = "#25434A", fg = "#25434A")
+height <- max(ape::node.depth.edgelength(tree))
+ape::plot.phylo(tree, show.tip.label = FALSE, edge.color = "#426473",
+                edge.width = 1.3, no.margin = FALSE, x.lim = c(0, 2.45 * height),
+                y.lim = c(.4, length(tips) + .6))
+coords <- get("last_plot.phylo", envir = ape::.PlotPhyloEnv)
+id <- seq_along(tips)
+pos <- function(d) height * (1.25 + .44 * log10(d))
+ticks <- c(1, 3, 10, 30, 100, 300)
+abline(v = pos(ticks), col = "#DDE9E7")
+x <- pos(flowers[tree$tip.label, "flower_diameter_mm"])
+segments(coords$xx[id], coords$yy[id], x, coords$yy[id], lty = 3, col = "#96ADAB")
+points(x, coords$yy[id], pch = 16, col = "#A74915", cex = 1.05)
+axis(1, at = pos(ticks), labels = ticks, tick = FALSE, cex.axis = .85)
+mtext("Phylogeny", side = 3, at = .5 * height, font = 2)
+mtext("Flower diameter (mm, log scale)", side = 3, at = 1.79 * height, font = 2)
+```
+
+Each tip represents one species. Keep the species labels as row names
+even if the data are sorted later. With omitted observations, fit both
+models to the same retained species. rr2 can prune extra tips from the
+supplied tree.
+
+## Change only the covariance
+
+Both models estimate an intercept. The reduced model treats species as
+independent. The full model assumes a Brownian covariance, so related
+species share some of their residual variation.
+
+```{r comparison}
+independent <- lm(log_transformed_size ~ 1, data = flowers)
+brownian <- phylolm::phylolm(log_transformed_size ~ 1, data = flowers,
+                             phy = flowerTree, model = "BM", REML = FALSE)
+score <- R2(brownian, independent, phy = flowerTree)
+score
+```
+
+The prediction error variance is about
+`r round(100 * (1 - score[["R2_pred"]]))`% of that for the independent
+model. The difference comes from how the model uses other species'
+residuals to predict each focal species. No trait predictor was added.
+This comparison alone cannot identify an evolutionary mechanism.
+
+## Reproduce prediction R² for a small tree
+
+For each species, remove its residual and predict it using the others
+and the Brownian covariance matrix. The fitted coefficients stay fixed.
+This direct calculation makes the conditioning step explicit.
+
+```{r manual}
+V <- ape::vcv(flowerTree)[tips, tips]
+errors <- flowers$log_transformed_size - unname(coef(brownian)[1])
+conditional <- vapply(seq_along(tips), function(i) {
+  predicted <- V[i, -i] %*% solve(V[-i, -i], errors[-i])
+  errors[i] - as.numeric(predicted)
+}, numeric(1))
+
+manual <- 1 - var(conditional) / var(resid(independent))
+stopifnot(isTRUE(all.equal(manual, score[["R2_pred"]])))
+manual
+```
+
+For a new clade, hold out that clade and refit the model to assess
+generalization. The calculation above uses parameters estimated on the
+full tree. For other evolutionary models or fits with measurement error,
+use `R2_pred()` with the original tree so rr2 can reconstruct the fitted
+covariance.

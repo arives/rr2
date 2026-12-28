@@ -8,3 +8,7 @@
 ^.*tar\.gz$
 ^joss
 ^CRAN-SUBMISSION$
+^_pkgdown\.yml$
+^pkgdown$
+^docs$
+^vignettes/articles$
