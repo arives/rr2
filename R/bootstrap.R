@@ -93,6 +93,11 @@ R2_boot <- function(mod, mod.r = NULL, nsim = 999, level = 0.95, seed = NULL,
     stop("Choose measures with finite estimates in the original comparison.")
   }
   if (is.null(bootstrap)) {
+    # Likelihood alone uses stored log-likelihoods, but automatic simulation
+    # and refitting still need the original phylolm covariance.
+    if (identical(names(estimate), "R2_lik")) {
+      for (m in list(mod, mod.r)) check_fitted_tree(m, phy)
+    }
     draw <- paired_refits(mod, mod.r, phy)
   } else {
     if (!is.function(bootstrap)) stop("bootstrap must be a function.")

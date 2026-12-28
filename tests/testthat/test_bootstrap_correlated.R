@@ -93,3 +93,21 @@ test_that("paired bootstrap requires identifiable matching observations", {
   expect_error(paired_refits(m, r, ex$phy), "Row names")
   expect_error(paired_refits(m, NULL, ex$phy), "Row names")
 })
+
+test_that("likelihood-only simulations check the fitted tree in both positions", {
+  ex <- tree_example()
+  wrong <- ex$phy
+  wrong$tip.label <- rev(wrong$tip.label)
+  m <- phylolm::phylolm(y ~ x, ex$data, ex$phy)
+  r <- phylolm::phylolm(y ~ 1, ex$data, wrong)
+  boot <- function(tree, reduced = NULL) {
+    R2_boot(m, reduced, phy = tree, nsim = 2, seed = 7, resid = FALSE, pred = FALSE)
+  }
+  expect_no_warning(boot(ex$phy))
+  for (warnings in list(capture_warnings(boot(wrong)), capture_warnings(boot(ex$phy, r)))) {
+    expect_equal(length(warnings), 1L)
+    expect_match(warnings[1], "does not reproduce")
+  }
+  expect_no_warning(R2_boot(m, nsim = 2, resid = FALSE, pred = FALSE,
+                            bootstrap = function(...) list(m, NULL)))
+})

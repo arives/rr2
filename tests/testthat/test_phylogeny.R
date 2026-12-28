@@ -152,7 +152,11 @@ test_that("trend models use the fitted trend and Brownian covariance", {
   d <- ex$data
   m <- tryCatch(phylolm::phylolm(y ~ x, d, phy, model = "trend"), error = identity)
   # phylolm 2.6.5 and 2.7.0 stop with "object 'param' not found".
-  skip_if(inherits(m, "error"), "phylolm cannot fit trend models")
+  if (inherits(m, "error")) {
+    skip_if(grepl("object 'param' not found", conditionMessage(m), fixed = TRUE),
+            "phylolm cannot fit trend models")
+    stop(m)
+  }
   V <- ape::vcv(phy)
   d <- d[phy$tip.label, ]
   X <- cbind(1, d$x, diag(V))
