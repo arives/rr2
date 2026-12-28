@@ -28,7 +28,9 @@
 #' reduced model. See \code{\link{R2_lik}}, \code{\link{R2_resid}} and
 #' \code{\link{R2_pred}} for the definitions.
 #'
-#' @details Omit \code{mod.r} for total R2. To measure the partial contribution
+#' @details Omit \code{mod.r} for total R2. \code{R2(mod)} gives the same
+#' values as \code{\link{R2_compare}(mod, list(total = NULL))}, which returns
+#' them as a row of a data frame and can add partial R2s in further rows. To measure the partial contribution
 #' of a predictor or random effect, refit the model without that term on the
 #' same observations. Each partial R2 depends on its reduced model. The partial
 #' values need not add up to the total and can be negative.
@@ -67,6 +69,7 @@
 #'   \code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme}, \code{binaryPGLMM},
 #'   \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.
 #' @param mod.r Optional reduced model fitted to the same response and observations.
+#'   The default \code{NULL} uses the automatic baseline and gives total R2.
 #'   Use the same family, link, prior weights and numbers of trials. The
 #'   variance and correlation structures of \code{gls} and \code{lme}
 #'   fits may differ. An \code{lme} full model can be compared with

@@ -2,8 +2,10 @@
 #'
 #' Compute a separate R2 comparison for each named baseline.
 #' @inheritParams R2
-#' @param reduced A named list of reduced model fits. Use a \code{NULL}
-#'   entry for the automatic baseline.
+#' @param reduced A named list of reduced model fits. A \code{NULL} entry uses
+#'   the automatic baseline, so \code{R2_compare(mod, list(total = NULL))}
+#'   gives the same values as \code{\link{R2}(mod)}. The names are only
+#'   labels.
 #' @param diagnostics Append the columns from \code{\link{R2_diagnostics}}.
 #' @param ... Arguments passed to \code{\link{R2}}, including \code{sigma2_d},
 #'   \code{gaussian.pred}, \code{lik}, \code{resid} and \code{pred}.
@@ -12,7 +14,14 @@
 #'   The numeric columns \code{R2_lik}, \code{R2_resid} and \code{R2_pred}
 #'   contain the corresponding estimates from \code{\link{R2}(mod, baseline)}
 #'   or \code{NA} for unavailable or unrequested measures.
-#' @details Fit all models to the same observations. For example, with
+#' @details Each row is a separate call to \code{\link{R2}}. A \code{NULL}
+#'   entry is \code{R2(mod)}, the total R2, and a fitted model \code{r} is
+#'   \code{R2(mod, r)}. \code{R2()} returns a vector without the unavailable
+#'   measures, whereas they are \code{NA} here. Include \code{NULL} when
+#'   creating the list, as in \code{list(total = NULL)}. Assigning
+#'   \code{reduced$total <- NULL} removes the entry instead.
+#'
+#'   Fit all models to the same observations. For example, with
 #'   \code{list(total = NULL, weight = no_weight)}, the first row gives
 #'   total R2. If \code{no_weight} omits only weight, the second row gives
 #'   the partial R2 for adding weight to that model. Subtracting the two
@@ -31,6 +40,7 @@
 #' reduced <- list(total = NULL, weight = update(m, . ~ hp),
 #'                 horsepower = update(m, . ~ wt))
 #' R2_compare(m, reduced)
+#' R2(m) # the same values as the row "total"
 #' @export
 R2_compare <- function(mod, reduced, phy = NULL, ..., diagnostics = FALSE) {
   labels <- names(reduced)

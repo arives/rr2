@@ -47,3 +47,8 @@ test_that("a comparison with no available requested measures keeps its row", {
   expect_true(all(is.na(tab[2:4])))
   expect_match(tab$lik_status, "quasi")
 })
+
+test_that("a NULL entry gives the same values as R2 without a reduced model", {
+  m <- lm(mpg ~ wt, mtcars)
+  expect_equal(unlist(R2_compare(m, list(total = NULL))[-1]), R2(m))
+})

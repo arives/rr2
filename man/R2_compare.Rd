@@ -11,8 +11,10 @@ R2_compare(mod, reduced, phy = NULL, ..., diagnostics = FALSE)
 \code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme}, \code{binaryPGLMM},
 \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.}
 
-\item{reduced}{A named list of reduced model fits. Use a \code{NULL}
-entry for the automatic baseline.}
+\item{reduced}{A named list of reduced model fits. A \code{NULL} entry uses
+the automatic baseline, so \code{R2_compare(mod, list(total = NULL))}
+gives the same values as \code{\link{R2}(mod)}. The names are only
+labels.}
 
 \item{phy}{Phylogeny of class \code{phylo} used to fit \code{phylolm}
 models. Without it \code{R2()} skips their residual and prediction R2.
@@ -37,7 +39,14 @@ A data frame with one row per baseline in list order. The
 Compute a separate R2 comparison for each named baseline.
 }
 \details{
-Fit all models to the same observations. For example, with
+Each row is a separate call to \code{\link{R2}}. A \code{NULL}
+  entry is \code{R2(mod)}, the total R2, and a fitted model \code{r} is
+  \code{R2(mod, r)}. \code{R2()} returns a vector without the unavailable
+  measures, whereas they are \code{NA} here. Include \code{NULL} when
+  creating the list, as in \code{list(total = NULL)}. Assigning
+  \code{reduced$total <- NULL} removes the entry instead.
+
+  Fit all models to the same observations. For example, with
   \code{list(total = NULL, weight = no_weight)}, the first row gives
   total R2. If \code{no_weight} omits only weight, the second row gives
   the partial R2 for adding weight to that model. Subtracting the two
@@ -57,4 +66,5 @@ m <- lm(mpg ~ wt + hp, data = mtcars)
 reduced <- list(total = NULL, weight = update(m, . ~ hp),
                 horsepower = update(m, . ~ wt))
 R2_compare(m, reduced)
+R2(m) # the same values as the row "total"
 }

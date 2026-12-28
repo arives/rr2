@@ -21,6 +21,7 @@ R2_boot(
 \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.}
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
+The default \code{NULL} uses the automatic baseline and gives total R2.
 Use the same family, link, prior weights and numbers of trials. The
 variance and correlation structures of \code{gls} and \code{lme}
 fits may differ. An \code{lme} full model can be compared with
