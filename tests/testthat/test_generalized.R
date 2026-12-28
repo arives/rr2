@@ -167,3 +167,21 @@ test_that("the automatic glmer.nb baseline estimates its own theta with a warnin
   p <- lme4::glmer(y ~ x + (1 | g), data = d, family = poisson())
   expect_no_warning(R2_lik(p))
 })
+
+test_that("fixed-shape negative binomial fits retain their numerical theta", {
+  set.seed(3)
+  d <- data.frame(x = rnorm(200), g = factor(rep(1:20, 10)))
+  d$y <- rnbinom(200, mu = exp(0.8 * d$x + rnorm(20, sd = 0.5)[d$g]), size = 1.5)
+  m <- lme4::glmer(y ~ x + (1 | g), data = d, family = MASS::negative.binomial(30))
+  ref <- function(theta) glm(y ~ 1, data = d, family = MASS::negative.binomial(theta))
+  expect_no_warning(a <- R2_lik(m))
+  expect_equal(a, R2_lik(m, ref(30)))
+  expect_gt(a, 0)
+  expect_equal(R2_diagnostics(m)$reduced_model, "glm")
+  expect_error(R2_lik(m, ref(0.01)), "theta")
+  expect_error(R2_diagnostics(m, MASS::glm.nb(y ~ 1, data = d)), "theta")
+  expect_error(R2_lik(ref(1.00001), ref(1.00002)), "theta")
+  expect_equal(nb_theta(response_refitter(m)(d$y)), 30)
+  expect_equal(R2_boot(m, nsim = 2, seed = 1, resid = FALSE)$draws,
+               R2_boot(m, ref(30), nsim = 2, seed = 1, resid = FALSE)$draws)
+})

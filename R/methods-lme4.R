@@ -12,17 +12,22 @@ fit_method.glmerMod <- function(m) {
 #' @exportS3Method
 resid_problem.glmerMod <- function(mod, mod.r, phy = NULL) resid_problem.glm(mod, mod.r, phy)
 
+# glmer.nb() rewrites the stored call as glmer() and records the number of
+# shape optimization evaluations on the final fit. A plain glmer() fit or
+# lme4::refit() with fixed shape does not have this attribute.
+estimated_glmer_nb <- function(m) {
+  is_nb(m) && isTRUE(attr(m, "nevals", exact = TRUE) > 0)
+}
+
 #' @exportS3Method
-baseline_kind.glmerMod <- function(mod) if (is_nb(mod)) "glm.nb" else "glm"
+baseline_kind.glmerMod <- function(mod) if (estimated_glmer_nb(mod)) "glm.nb" else "glm"
 #' @exportS3Method
 null_model.merMod <- function(mod) null_model.lm(mod)
 
-# A fit from glmer.nb() is stored in the same way as one with a theta chosen
-# by the user, so the same baseline and warning apply to both. The class of
-# the warning lets R2_boot() report it once instead of for each replicate.
+# Report the change from the former fixed-shape baseline once per bootstrap.
 #' @exportS3Method
 null_model.glmerMod <- function(mod) {
-  if (is_nb(mod)) {
+  if (estimated_glmer_nb(mod)) {
     warning(warningCondition(paste(
       "The automatic baseline of a negative binomial glmer fit is a MASS::glm.nb fit",
       "that estimates its own theta. Supply mod.r for a different baseline."

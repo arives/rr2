@@ -122,6 +122,9 @@ validate_pair.default <- function(mod, mod.r) {
     stop("mod.r must be class ", paste(allowed, collapse = " or "), ".")
   }
   if (type %in% c("glm", "negbin", "glmerMod") && !same_family(mod, mod.r)) {
+    if (is_nb(mod) && is_nb(mod.r) && family(mod)$link == family(mod.r)$link) {
+      stop("Use the same family and link with matching fixed theta or estimate theta in both fits.")
+    }
     stop("mod and mod.r must have the same family and link.")
   }
   if (type %in% c("phyloglm", "binaryPGLMM") && inherits(mod.r, "glm") &&
@@ -185,13 +188,26 @@ fitted_rows <- function(y, rows, w = NULL) {
   list(y = as.numeric(y)[keep], rows = rows[keep], w = as.numeric(w)[keep])
 }
 
-# glmer.nb() stores its estimated theta in the family name. Two such fits
-# differ in theta in the same way as two fits of MASS::glm.nb().
+# MASS rounds the family label to four decimal places. Use the actual
+# shape captured by the family or stored in the fitted object.
+nb_theta <- function(m) {
+  if (inherits(m, "negbin")) return(m$theta)
+  if (inherits(m, "glmerMod")) return(lme4::getME(m, "glmer.nb.theta"))
+  environment(family(m)$variance)[[".Theta"]]
+}
+
+nb_estimated <- function(m) {
+  inherits(m, "negbin") || (inherits(m, "glmerMod") && estimated_glmer_nb(m))
+}
+
 same_family <- function(mod, mod.r) {
   a <- family(mod)
   b <- family(mod.r)
-  nb <- "^Negative Binomial"
-  estimated <- inherits(mod, c("negbin", "glmerMod")) &&
-    grepl(nb, a$family) && grepl(nb, b$family)
-  a$link == b$link && (estimated || a$family == b$family)
+  if (a$link != b$link) return(FALSE)
+  if (!is_nb(mod) || !is_nb(mod.r)) return(a$family == b$family)
+  if (nb_estimated(mod) && nb_estimated(mod.r)) return(TRUE)
+  if (nb_estimated(mod.r)) return(FALSE)
+  x <- nb_theta(mod)
+  y <- nb_theta(mod.r)
+  isTRUE(x == y)
 }
