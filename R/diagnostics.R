@@ -2,6 +2,12 @@
 # and order as R2() so callers can select measures without positional tests.
 measure_problems <- function(mod, mod.r) {
   problems <- c(R2_lik = NA_character_, R2_resid = NA_character_, R2_pred = NA_character_)
+  if (inherits(mod, "glmmTMB")) {
+    tmb_family(mod)
+    problem <- tmb_resid_problem(mod)
+    if (is.null(problem) && inherits(mod.r, "glmmTMB")) problem <- tmb_resid_problem(mod.r)
+    if (!is.null(problem)) problems[2] <- problem
+  }
   lik <- likelihood_problem(mod)
   if (is.null(lik)) lik <- likelihood_problem(mod.r)
   if (is.null(lik) && !is.null(mod.r) &&
@@ -37,6 +43,10 @@ measure_problems <- function(mod, mod.r) {
 }
 
 fit_method <- function(m) {
+  if (inherits(m, "glmmTMB")) {
+    if (isTRUE(m$modelInfo$REML)) return("REML")
+    return(if (ncol(glmmTMB::getME(m, "Z"))) "Laplace" else "ML")
+  }
   if (is_pglmm(m)) {
     if (isTRUE(m$bayes)) return("Bayesian")
     if (m$family != "gaussian") return(if (is.null(m$method)) "PQL" else m$method)
@@ -53,6 +63,7 @@ fit_method <- function(m) {
 }
 
 baseline_class <- function(mod) {
+  if (inherits(mod, "glmmTMB")) return("glmmTMB")
   if (inherits(mod, "negbin")) return("glm.nb")
   if (is_pglmm(mod)) {
     if (!pglmm_has_null(mod)) return(if (pglmm_constant_baseline(mod)) "constant" else "required")

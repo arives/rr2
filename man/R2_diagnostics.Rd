@@ -7,7 +7,7 @@
 R2_diagnostics(mod, mod.r = NULL, phy = NULL)
 }
 \arguments{
-\item{mod}{A fitted \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
+\item{mod}{A fitted \code{glmmTMB}, \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
 \code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme}, \code{binaryPGLMM},
 \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.}
 

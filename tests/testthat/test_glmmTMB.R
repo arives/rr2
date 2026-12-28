@@ -1,0 +1,92 @@
+test_that("Gaussian glmmTMB matches lmer and accounts for dispersion covariates", {
+  skip_if_not_installed("glmmTMB")
+  d <- lme4::sleepstudy
+  m <- glmmTMB::glmmTMB(Reaction ~ Days + (Days | Subject), data = d)
+  l <- lme4::lmer(Reaction ~ Days + (Days | Subject), d, REML = FALSE)
+  expect_equal(R2(m), R2(l), tolerance = 1e-4)
+  expect_equal(R2(m, lm(Reaction ~ 1, d)), R2(l), tolerance = 1e-4)
+  g <- glmmTMB::glmmTMB(Reaction ~ Days + (1 | Subject), data = d, dispformula = ~ Days)
+  expect_equal(R2_resid(g), 1 - mean(predict(g, type = "disp")^2) / mean((d$Reaction - mean(d$Reaction))^2),
+               tolerance = 1e-5)
+  r <- glmmTMB::glmmTMB(Reaction ~ Days + (1 | Subject), data = d, REML = TRUE)
+  expect_error(R2_lik(m, r), "REML")
+  expect_equal(R2_diagnostics(r)$method, "REML")
+  expect_message(b <- R2(r), "REML")
+  expect_equal(names(b), c("R2_resid", "R2_pred"))
+})
+
+test_that("glmmTMB counts use discrete likelihoods and correlated slope variances", {
+  skip_if_not_installed("glmmTMB")
+  d <- family_example()
+  m <- glmmTMB::glmmTMB(counts ~ x + (x | site), data = d, family = poisson())
+  r <- glm(counts ~ 1, data = d, family = poisson())
+  X <- model.matrix(~ x, d)
+  G <- glmmTMB::VarCorr(m)$cond[[1]]
+  v <- var(predict(m, type = "link", re.form = NA)) + mean(diag(X %*% G %*% t(X)))
+  w <- var((d$counts - fitted(m)) / fitted(m))
+  ll <- as.numeric(logLik(m))
+  ll0 <- as.numeric(logLik(r))
+  expect_equal(R2_resid(m), v / (v + w))
+  expect_equal(R2_lik(m, r), (1 - exp(2 * (ll0 - ll) / nrow(d))) / (1 - exp(2 * ll0 / nrow(d))))
+  expect_equal(R2(m), R2(m, r), tolerance = 1e-6)
+  expect_equal(R2_compare(m, list(same = m), diagnostics = TRUE)$R2_pred, 0)
+  expect_error(R2(m, glm(counts ~ 1, data = d, family = poisson("sqrt"))), "family and link")
+  expect_error(R2(m, glm(nb ~ 1, data = d, family = poisson())), "same response")
+})
+
+test_that("glmmTMB zero inflation and offsets affect predictions and working residuals", {
+  skip_if_not_installed("glmmTMB")
+  d <- family_example(TRUE)
+  d$o <- log(d$n)
+  d$x[6] <- NA
+  m <- glmmTMB::glmmTMB(counts ~ x + (1 | site), data = d, family = poisson(),
+                         offset = o, ziformula = ~ 1, na.action = na.exclude)
+  d <- d[-6, ]
+  r <- glmmTMB::glmmTMB(counts ~ offset(o), data = d, family = poisson(), ziformula = ~ 1)
+  mu <- na.omit(predict(m, type = "conditional")) * (1 - na.omit(predict(m, type = "zprob")))
+  v <- var(na.omit(predict(m, type = "link", re.form = NA))) + glmmTMB::VarCorr(m)$cond[[1]][1, 1]
+  w <- var(d$counts / mu)
+  w0 <- var(d$counts / fitted(r))
+  expect_equal(R2_pred(m, r), 1 - var(d$counts - mu) / var(d$counts - fitted(r)))
+  expect_equal(R2_resid(m, r), 1 - (w / (v + w)) / (w0 / (var(d$o) + w0)))
+  expect_equal(R2(m), R2(m, r), tolerance = 1e-5)
+  f <- glmmTMB::glmmTMB(counts ~ x + offset(o) + (1 | site), data = d, family = poisson(),
+                         ziformula = ~ x)
+  expect_error(R2_resid(m, f), "constant zero inflation")
+  expect_message(ans <- R2(f, r), "constant zero inflation")
+  expect_equal(names(ans), c("R2_lik", "R2_pred"))
+  expect_match(R2_diagnostics(f)$resid_status, "constant zero inflation")
+})
+
+test_that("glmmTMB grouped responses are proportions with matched trial counts", {
+  skip_if_not_installed("glmmTMB")
+  d <- family_example()
+  for (fam in list(binomial(), glmmTMB::betabinomial())) {
+    m <- glmmTMB::glmmTMB(cbind(k, n-k) ~ x + (1 | site), data = d, family = fam)
+    r <- glmmTMB::glmmTMB(k/n ~ 1, data = d[nrow(d):1, ], weights = n, family = fam)
+    expect_equal(R2(m), R2(m, r), tolerance = 1e-5)
+    expect_equal(R2_pred(m), 1 - var(d$k / d$n - fitted(m)) / var(d$k / d$n))
+    mu <- fitted(m)
+    w <- var((d$k / d$n - mu) / (mu * (1 - mu)))
+    v <- var(predict(m, type = "link", re.form = NA)) + glmmTMB::VarCorr(m)$cond[[1]][1, 1]
+    expect_equal(R2_resid(m), v / (v + w))
+    if (fam$family == "binomial") {
+      expect_equal(R2_resid(m, sigma2_d = "NS"), v / (v + pi^2 / 3))
+      expect_error(R2(m, glm(k/n ~ 1, weights = 2*n, family = binomial(), data = d)), "trials")
+    }
+  }
+})
+
+test_that("glmmTMB fits support both negative binomial parameterizations, beta and Gamma", {
+  skip_if_not_installed("glmmTMB")
+  d <- family_example()
+  for (fam in list(glmmTMB::nbinom1(), glmmTMB::nbinom2(), glmmTMB::beta_family(), Gamma("log"))) {
+    f <- if (fam$family %in% c("beta", "Gamma")) b ~ x + (1 | site) else nb ~ x + (1 | site)
+    m <- glmmTMB::glmmTMB(f, data = d, family = fam)
+    ans <- R2(m)
+    expect_true(all(is.finite(ans)) && length(ans) == 3)
+    expect_equal(unname(R2(m, m)), rep(0, 3))
+    if (fam$family == "nbinom2") expect_equal(ans, R2(m, MASS::glm.nb(nb ~ 1, data = d)), tolerance = 1e-5)
+    if (fam$family == "Gamma") expect_equal(ans, R2(m, glm(b ~ 1, data = d, family = fam)), tolerance = 1e-5)
+  }
+})

@@ -12,7 +12,7 @@ R2_resid(
 )
 }
 \arguments{
-\item{mod}{A model fitted with \code{lm}, \code{glm}, \code{lmer},
+\item{mod}{A model fitted with \code{glmmTMB}, \code{lm}, \code{glm}, \code{lmer},
 \code{glmer}, \code{lme}, \code{phylolm}, phylogenetic \code{gls},
 \code{pglmm}, \code{pglmm_compare} or \code{rr2::binaryPGLMM}.
 GLMs and \code{glmer} models can use the binomial, Poisson or Gamma
@@ -91,6 +91,15 @@ binomial data, \eqn{y} is a proportion. For a logit link, \code{"NS"}
 uses \eqn{\pi^2/3} and \code{"rNS"} uses \eqn{0.8768809\pi^2/3}.
 For probit, \code{"NS"} uses one. Use \code{"s2w"} for complementary
 log-log links and for Poisson, negative binomial and Gamma fits.
+
+\strong{glmmTMB.} For identity-link Gaussian fits, use the mean fitted
+residual variance, including dispersion covariates. For other supported
+families use working residuals and the mean diagonal of \eqn{ZGZ^T}.
+For constant zero inflation in discrete models, multiply the conditional
+mean and its derivative by the probability of belonging to the count
+component. Varying zero inflation and zero-inflated continuous models
+have no residual R2 here. Ordinary binomial fits also support the
+link-specific alternatives above.
 
 \strong{Extensions for phyr models.} Beta, beta-binomial and constant
 zero-inflation fits extend the working-residual approach of Ives (2019).

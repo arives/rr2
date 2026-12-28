@@ -17,7 +17,7 @@ comparison_data <- function(m) {
     rows <- rownames(mf)
     y <- model.response(mf)
     w <- stats::model.weights(mf)
-    if (is.matrix(y) && ncol(y) == 2 && inherits(m, c("glm", "glmerMod"))) {
+    if (is.matrix(y) && ncol(y) == 2 && inherits(m, c("glm", "glmerMod", "glmmTMB"))) {
       size <- rowSums(y)
       w <- if (is.null(w)) size else size * w
       y <- y[, 1] / size
@@ -31,7 +31,7 @@ comparison_data <- function(m) {
 
 check_comparison <- function(mod, mod.r) {
   if (is.null(mod.r) || is_pglmm(mod)) return(invisible(NULL))
-  supported <- c("lm", "merMod", "gls", "lme", "phylolm", "phyloglm", "binaryPGLMM")
+  supported <- c("glmmTMB", "lm", "merMod", "gls", "lme", "phylolm", "phyloglm", "binaryPGLMM")
   if (!inherits(mod, supported) || !inherits(mod.r, supported)) {
     stop("Invalid model class for mod or mod.r.")
   }
@@ -62,7 +62,7 @@ check_comparison <- function(mod, mod.r) {
 # Pooling those trials changes the combinatorial term in the likelihood.
 # Record only the rows with extra weights, in a common order for both fits.
 binomial_group_weights <- function(m) {
-  if (!inherits(m, c("glm", "glmerMod")) || family(m)$family != "binomial") return(NULL)
+  if (!inherits(m, c("glm", "glmerMod", "glmmTMB")) || !family(m)$family %in% c("binomial", "betabinomial")) return(NULL)
   mf <- model.frame(m)
   w <- stats::model.weights(mf)
   if (is.null(w)) return(NULL)
@@ -77,6 +77,7 @@ binomial_group_weights <- function(m) {
 }
 
 likelihood_problem <- function(m) {
+  if (inherits(m, "glmmTMB")) return(tmb_lik_problem(m))
   if (is_pglmm(m)) return(pglmm_lik_problem(m))
   if (inherits(m, "lme") && identical(m$method, "REML")) {
     return("Refit lme models with method = 'ML' for R2_lik.")
@@ -106,6 +107,7 @@ as_lmer <- function(m) {
 }
 
 validate_pair <- function(mod, mod.r) {
+  if (inherits(mod, "glmmTMB")) return(check_tmb_pair(mod, mod.r))
   if (is_pglmm(mod)) {
     if (!is.null(mod.r)) check_pglmm_pair(mod, mod.r)
     return(invisible(NULL))
@@ -130,6 +132,12 @@ validate_pair <- function(mod, mod.r) {
 # Construct the baseline once per comparison. A constant baseline for
 # extended phyr families and prediction-only comparisons needs no fit.
 automatic_baseline <- function(mod, use) {
+  if (inherits(mod, "glmmTMB")) {
+    if (!use[1] && (!use[2] || tmb_family(mod) != "gaussian") && tmb_constant(mod)) return(NULL)
+    r <- tmb_null_model(mod)
+    if (use[1] && !is.null(tmb_lik_problem(r))) stop("Automatic glmmTMB baseline failed. Supply mod.r.")
+    return(r)
+  }
   if (is_pglmm(mod)) {
     if (!pglmm_has_null(mod) || (!any(use[1:2]) && pglmm_constant_baseline(mod))) return(NULL)
     return(pglmm_null_model(mod))
@@ -164,6 +172,8 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
   type <- if (is_pglmm(mod)) "pglmm" else if (inherits(mod, "negbin")) "glm" else class(mod)[1]
   if (use[1]) {
     out[1] <- switch(type,
+      glmmTMB = likelihood_r2(model_loglik(mod), model_loglik(mod.r), length(comparison_data(mod)$y),
+                               tmb_family(mod) %in% tmb_counts),
       lm = , lme = , gls = R2_lik.lm(mod, mod.r),
       glm = , glmerMod = R2_lik.glm(mod, mod.r),
       lmerMod = R2_lik.lmerMod(mod, mod.r),
@@ -173,6 +183,10 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
   }
   if (use[2]) {
     out[2] <- switch(type,
+      glmmTMB = {
+        reduced <- if (is.null(mod.r)) 1 else tmb_resid_var(mod.r, sigma2_d)
+        1 - tmb_resid_var(mod, sigma2_d) / reduced
+      },
       lm = R2_resid.lm(mod, mod.r),
       glm = , glmerMod = , binaryPGLMM = R2_resid.glm(mod, mod.r, sigma2_d),
       lme = 1 - lme_resid_var(mod) / lme_resid_var(mod.r),
@@ -183,6 +197,10 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
   }
   if (use[3]) {
     out[3] <- switch(type,
+      glmmTMB = {
+        reduced <- if (is.null(mod.r)) var(comparison_data(mod)$y) else tmb_error_var(mod.r)
+        1 - tmb_error_var(mod) / reduced
+      },
       lm = , glm = R2_pred.lm(mod, mod.r),
       glmerMod = R2_pred.glmerMod(mod, mod.r),
       lme = 1 - lme_error_var(mod) / lme_error_var(mod.r),

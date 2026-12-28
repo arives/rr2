@@ -19,7 +19,7 @@
 #' For grouped binomial data, compare proportions with fitted probabilities.
 #' For \code{lm} and \code{glm}, omit zero-weight rows. Positive weights
 #' affect the fitted model and each retained row contributes one error.
-#' For zero-inflated phyr models the predicted mean includes the probability
+#' For zero-inflated phyr and \code{glmmTMB} models the predicted mean includes the probability
 #' of an extra zero. Non-Gaussian phyr models use fitted means.
 #'
 #' For \code{nlme::lme}, predictions include the fitted random effects.

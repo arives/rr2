@@ -3,7 +3,7 @@
 #' Calculate partial and total R2s for LMM, GLMM, PGLS, and PGLMM using R2_lik, 
 #' an R2 based on the likelihood of the fitted model.
 #' 
-#' @param mod A model fitted with \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmer},
+#' @param mod A model fitted with \code{glmmTMB}, \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmer},
 #'   \code{glmer}, \code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme},
 #'   \code{pglmm} or \code{pglmm_compare}.
 #' @inheritParams R2
@@ -34,6 +34,10 @@
 #' GLM or \code{phyloglm(method = "poisson_GEE")} has no likelihood R2.
 #' For logistic \code{phyloglm} fits at the upper alpha bound, rr2 uses
 #' an independent binomial GLM for that fit and warns.
+#'
+#' Use converged maximum likelihood \code{glmmTMB} fits without priors.
+#' The discrete correction applies to Poisson, negative binomial, binomial
+#' and beta-binomial fits, including zero-inflated versions.
 #'
 #' Fit both phyr models with \code{REML = FALSE}. For non-Gaussian models
 #' use \code{method = "Laplace"} in a version of phyr that provides it.

@@ -16,7 +16,7 @@ R2(
 )
 }
 \arguments{
-\item{mod}{A fitted \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
+\item{mod}{A fitted \code{glmmTMB}, \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
 \code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme}, \code{binaryPGLMM},
 \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.}
 
@@ -74,6 +74,15 @@ to summarize heterogeneity in each fit. Residual R2 is unavailable for these mod
 
 For Bayesian phyr fits, residual and prediction R2 use the fitted
 posterior summaries. They do not give posterior intervals for R2.
+
+For \code{glmmTMB}, the automatic baseline has the same response
+family, link, conditional offset and weights. It drops random effects
+and predictors from all components, retaining offsets, an intercept for
+zero inflation when present and constant dispersion unless offset.
+Supply a reduced fit to retain specific predictors or random effects.
+Supported families are Gaussian, binomial, Poisson, Gamma, beta,
+beta-binomial and negative binomial (\code{nbinom1}, \code{nbinom2}
+and \code{nbinom12}). See \code{\link{R2_resid}} for restrictions.
 }
 \examples{
 library(ape)
