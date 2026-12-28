@@ -1,0 +1,140 @@
+# R² for correlated data
+
+How much does a predictor improve a model when observations share a
+site, a subject or an evolutionary history? **rr2** compares a fitted
+model with a baseline using three measures from [Ives
+(2019)](https://doi.org/10.1093/sysbio/syy060).
+
+| Question | Measure |
+|----|----|
+| How much does the likelihood improve? | [`R2_lik()`](https://arives.github.io/rr2/reference/R2_lik.md) |
+| How much does residual variation decrease? | [`R2_resid()`](https://arives.github.io/rr2/reference/R2_resid.md) |
+| How much does the variance of prediction errors decrease? | [`R2_pred()`](https://arives.github.io/rr2/reference/R2_pred.md) |
+
+[Check which measures your model
+supports](https://arives.github.io/rr2/articles/models.md)
+
+## Start with a comparison
+
+How much do days of sleep deprivation explain about reaction time after
+accounting for differences between people? Keep a random intercept for
+each participant in both models.
+
+``` r
+
+library(rr2)
+d <- lme4::sleepstudy
+full <- lme4::lmer(Reaction ~ Days + (1 | Subject), d, REML = FALSE)
+reduced <- lme4::lmer(Reaction ~ 1 + (1 | Subject), d, REML = FALSE)
+
+R2_compare(full, list(total = NULL, days = reduced))
+```
+
+The first row compares the full fit with an intercept alone. The second
+isolates the contribution of days given the subject intercepts. [Work
+through the results and bootstrap
+intervals](https://arives.github.io/rr2/articles/rr2.md).
+
+## Explore the examples
+
+- [Phylogenetic
+  regression](https://arives.github.io/rr2/articles/phylogeny.md)
+  compares two models of flower size with identical fixed effects and
+  different error structures.
+- [Community models](https://arives.github.io/rr2/articles/community.md)
+  shows why a site-level predictor can have a small partial R² even when
+  it affects every species.
+- [Zero-inflated
+  counts](https://arives.github.io/rr2/articles/zero-inflation.md)
+  separates the contribution of mining status to salamander counts from
+  its role in predicting extra zeros.
+
+## Installation
+
+``` r
+
+install.packages("rr2")
+```
+
+This site documents version 1.2.0. It adds functions and supported
+models, and **some estimates differ from version 1.1.1**. Read the
+[changelog](https://arives.github.io/rr2/news/index.md) before updating
+an analysis.
+
+# Package index
+
+## Compare models
+
+Check a baseline, compare several fits or estimate uncertainty.
+
+- [`R2()`](https://arives.github.io/rr2/reference/R2.md) : Calculate
+  R2_lik, R2_resid, and R2_pred
+- [`R2_diagnostics()`](https://arives.github.io/rr2/reference/R2_diagnostics.md)
+  : Inspect an R2 comparison
+- [`R2_compare()`](https://arives.github.io/rr2/reference/R2_compare.md)
+  : Compare a full model with several reduced models
+- [`R2_boot()`](https://arives.github.io/rr2/reference/R2_boot.md) :
+  Bootstrap confidence intervals for total or partial R2
+
+## Choose an R² measure
+
+- [`R2_lik()`](https://arives.github.io/rr2/reference/R2_lik.md) :
+  Calculate R2_lik
+- [`R2_resid()`](https://arives.github.io/rr2/reference/R2_resid.md) :
+  Calculate R2_resid
+- [`R2_pred()`](https://arives.github.io/rr2/reference/R2_pred.md) :
+  Calculate R2_pred
+
+## Fit and transform phylogenetic models
+
+- [`binaryPGLMM()`](https://arives.github.io/rr2/reference/binaryPGLMM.md)
+  : Phylogenetic generalized linear mixed model for binary data
+- [`transf_phy()`](https://arives.github.io/rr2/reference/transf_phy.md)
+  : Transform a phylogeny based on a phylolm model
+
+## Linear regression and transformations
+
+- [`partialR2()`](https://arives.github.io/rr2/reference/partialR2.md) :
+  Partial R2 of a linear regression
+- [`partialR2adj()`](https://arives.github.io/rr2/reference/partialR2adj.md)
+  : Adjusted partial R2 of a linear regression
+- [`inv.logit()`](https://arives.github.io/rr2/reference/inv.logit.md) :
+  Inverse logit function
+
+## Package overview
+
+- [`rr2-package`](https://arives.github.io/rr2/reference/rr2.md)
+  [`rr2`](https://arives.github.io/rr2/reference/rr2.md) : rr2: An R
+  package to calculate R2s for regression models
+
+# Articles
+
+### All vignettes
+
+- [Separating site and species
+  effects](https://arives.github.io/rr2/articles/community.md):
+
+  Use phyr to compare a site-level predictor with a site random
+  intercept.
+
+- [Model support](https://arives.github.io/rr2/articles/models.md):
+
+  Find the R² measures available for each family and fitting method.
+
+- [Comparing phylogenetic
+  models](https://arives.github.io/rr2/articles/phylogeny.md):
+
+  Measure the contribution of shared ancestry while holding the fixed
+  effects constant.
+
+- [Choosing a baseline and estimating
+  uncertainty](https://arives.github.io/rr2/articles/rr2.md):
+
+  Use mixed models to distinguish total R² from the contribution of a
+  predictor or random effect.
+
+- [Interpreting zero-inflated
+  counts](https://arives.github.io/rr2/articles/zero-inflation.md):
+
+  Separate changes in the count mean from changes in the probability of
+  an extra zero in glmmTMB.

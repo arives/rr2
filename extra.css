@@ -1,0 +1,16 @@
+/* Keep model names and measure headings readable on narrow screens. */
+main table thead th {
+  background: #edf6f3;
+  color: #173c47;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+main table tbody td { vertical-align: middle; }
+main table tbody tr:hover > td { background-color: #f4f9f8; }
+main table code { white-space: nowrap; }
+@media (max-width: 767px) {
+  main table { display: block; overflow-x: auto; }
+}
+/* The four-column support table needs more room for the model and family. */
+main table col:first-child:nth-last-child(4) { width: 46%; }
+main table col:first-child:nth-last-child(4) ~ col { width: 18%; }
