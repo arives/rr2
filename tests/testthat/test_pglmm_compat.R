@@ -88,3 +88,45 @@ test_that("Gaussian comparative residuals use the fitted scale for any tree unit
   m$vcv.phy <- NULL
   expect_equal(pglmm_resid_var(m), 0.7 + 2 * 500 / 3)
 })
+
+test_that("Gaussian predictions include the fixed trend on the response scale", {
+  # Crossed random effects and a large positive mean as in a legacy phyr fit.
+  d <- expand.grid(site = 1:4, sp = 1:3)
+  y <- 150 + 20 * d$site + 3 * d$sp + sin(seq_len(nrow(d)))
+  V <- 4 * outer(d$site, d$site, "==") + 2 * outer(d$sp, d$sp, "==")
+  A <- V + diag(0.7, nrow(d))
+  make_fit <- function(f) {
+    X <- model.matrix(f, d)
+    B <- solve(crossprod(X, solve(A, X)), crossprod(X, solve(A, y)))
+    structure(list(Y = y, X = X, B = B, H = y - X %*% B, iV = solve(A),
+                   s2resid = 0.7, family = "gaussian", bayes = FALSE, REML = FALSE),
+              class = "communityPGLMM")
+  }
+  m <- make_fit(~ site)
+  r <- make_fit(~ 1)
+  for (method in c("tip_rm", "nearest_node")) {
+    errors <- function(fit) {
+      h <- y - drop(fit$X %*% fit$B)
+      if (method == "tip_rm") return(tip_errors(A, h))
+      h - drop(V %*% solve(A, h))
+    }
+    total <- 1 - var(errors(m)) / var(y)
+    partial <- 1 - var(errors(m)) / var(errors(r))
+    expect_equal(R2_pred(m, gaussian.pred = method), total)
+    expect_equal(R2_pred(m, r, gaussian.pred = method), partial)
+    expect_equal(R2_compare(m, list(total = NULL, trend = r), lik = FALSE,
+                            resid = FALSE, gaussian.pred = method)$R2_pred, c(total, partial))
+    if (method == "tip_rm") expect_equal(R2_pred(m), total)
+  }
+  expect_error(R2_pred(m, gaussian.pred = "other"), "tip_rm")
+
+  # Reproduce the residual-only phyr implementation even with current phyr.
+  old_predict <- function(x, gaussian.pred) {
+    h <- as.numeric(x$H)
+    data.frame(Y_hat = h - tip_errors(A, h))
+  }
+  score <- R2_pred.pglmm
+  environment(score) <- list2env(list(pglmm_predicted_values = old_predict),
+                                 parent = environment(score))
+  expect_equal(score(m, NULL, "tip_rm"), 1 - var(tip_errors(A, drop(m$H))) / var(y))
+})

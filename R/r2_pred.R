@@ -326,7 +326,18 @@ R2_pred.pglmm <- function(mod, mod.r, gaussian.pred) {
     if (inherits(m, "glm")) return(var(as.vector(stats::na.omit(resid(m, type = "response")))))
     if (inherits(m, "lm")) return(response_error_var(m))
     if (m$family == "gaussian") {
-      mu <- pglmm_predicted_values(m, gaussian.pred = gaussian.pred)[[1]]
+      method <- match.arg(gaussian.pred, c("tip_rm", "nearest_node"))
+      # Legacy phyr stored the precision Q and H = y - Xb. Its tip_rm
+      # returned only the predicted residual. Compute the response errors
+      # directly for these fits, also avoiding the old nearest-node approximation.
+      Q <- m[["iV"]]
+      if (!is.null(Q) && !isTRUE(m$bayes) && is.null(m$prior.weights) &&
+          is.null(m$samp_var) && !is.null(m$H) && length(m$s2resid) == 1L) {
+        qh <- as.numeric(Q %*% m$H)
+        if (method == "tip_rm") return(var(qh / diag(Q)))
+        return(var(as.numeric(m$s2resid) * qh))
+      }
+      mu <- pglmm_predicted_values(m, gaussian.pred = method)[[1]]
     } else if (grepl("^zeroinflated", m$family)) {
       mu <- pglmm_predicted_values(m, type = "response")[[1]]
     } else {
