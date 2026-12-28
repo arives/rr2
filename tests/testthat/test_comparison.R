@@ -99,3 +99,34 @@ test_that("all comparison entry points reject the same incompatible models", {
   }
   expect_error(R2_compare(m, list(probit = r)), "probit.*link")
 })
+
+test_that("GLMM scores ignore zero weights in both fits and count only fitted rows", {
+  set.seed(12)
+  d <- data.frame(x = rnorm(200), g = factor(rep(1:20, 10)), w = 1)
+  d$y <- rpois(200, exp(0.5 * d$x + rnorm(20)[d$g]))
+  d$w[1] <- 0
+  fit <- function(data) lme4::glmer(y ~ x + (1 | g), data, weights = w, family = poisson())
+  clean <- fit(d[-1, ])
+  m <- fit(d)
+  d$y[1] <- 1000
+  changed <- fit(d)
+  r <- glm(y ~ 1, data = d[200:1, ], weights = w, family = poisson())
+  expect_equal(R2_diagnostics(m)$n, 199L)
+  expect_equal(n_obs(m), R2_diagnostics(m)$n)
+  expect_equal(R2(m), R2(clean), tolerance = 1e-5)
+  expect_equal(R2(changed, r), R2(clean), tolerance = 1e-5)
+  expect_equal(R2(changed, m), c(R2_lik = 0, R2_resid = 0, R2_pred = 0), tolerance = 1e-6)
+})
+
+test_that("glmer omits empty groups with na.exclude and unequal trial totals", {
+  d <- lme4::cbpp
+  d$size[2] <- d$incidence[2] <- 0
+  d$period[4] <- NA
+  fit <- function(data) lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
+                                     data, family = binomial(), na.action = na.exclude)
+  m <- fit(d)
+  clean <- fit(d[-c(2, 4), ])
+  expect_equal(R2(m), R2(clean), tolerance = 1e-5)
+  expect_equal(n_obs(m), nrow(d) - 2L)
+  expect_equal(R2_pred(m, clean), 0, tolerance = 1e-5)
+})

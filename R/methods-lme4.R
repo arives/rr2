@@ -33,8 +33,12 @@ null_model.glmerMod <- function(mod) {
 
 # Measures ----
 
+# Prior weights already include binomial group sizes. Under na.exclude,
+# weights() restores omitted rows, whereas getME() uses fitted order.
+mer_keep <- function(m) as.vector(na.omit(stats::weights(m))) > 0
+
 #' @exportS3Method
-n_obs.merMod <- function(m) stats::nobs(m)
+n_obs.merMod <- function(m) sum(mer_keep(m))
 #' @exportS3Method
 is_discrete.glmerMod <- function(m) is_discrete.glm(m)
 
@@ -57,19 +61,25 @@ resid_r2.glmerMod <- function(mod, mod.r, phy = NULL, sigma2_d = "s2w") glm_resi
 
 #' @exportS3Method
 predictor_parts.glmerMod <- function(m) {
-  y <- glm_response(m)
+  keep <- mer_keep(m)
+  y <- glm_response(m)[keep]
   eta <- as.vector(model.matrix(m) %*% lme4::fixef(m))
   o <- stats::model.offset(model.frame(m))
   if (!is.null(o)) eta <- eta + o
   # mean(diag(Z G Z')) includes slopes and their covariances.
   LtZt <- lme4::getME(m, "Lambdat") %*% lme4::getME(m, "Zt")
-  list(y = y, mu = lme4::getME(m, "mu"), eta = eta, s2 = sum(LtZt^2) / length(y),
+  if (!all(keep)) LtZt <- LtZt[, keep, drop = FALSE]
+  list(y = y, mu = lme4::getME(m, "mu")[keep], eta = eta[keep], s2 = sum(LtZt^2) / length(y),
        family = family(m)$family, link = family(m)$link)
 }
 
 #' @exportS3Method
 pred_r2.merMod <- function(mod, mod.r, phy = NULL, gaussian.pred = "tip_rm") {
-  v <- function(m) var(as.vector(na.omit(resid(m, type = "response"))))
+  v <- function(m) {
+    if (inherits(m, "lm")) return(response_error_var(m))
+    errors <- lme4::getME(m, "y") - lme4::getME(m, "mu")
+    var(errors[mer_keep(m)])
+  }
   1 - v(mod) / v(mod.r)
 }
 
@@ -108,7 +118,7 @@ response_generator.glmerMod <- function(m, phy = NULL) {
 
 #' @exportS3Method
 response_refitter.merMod <- function(m, phy = NULL) {
-  if (any(na.omit(stats::weights(m)) <= 0)) stop("Remove zero-weight rows before bootstrapping mixed models.")
+  if (!all(mer_keep(m))) stop("Remove zero-weight rows before bootstrapping mixed models.")
   size <- response_fraction(model.response(model.frame(m)))$size
   function(y) {
     if (!is.null(size)) {
