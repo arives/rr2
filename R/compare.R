@@ -7,13 +7,25 @@
 #' @param diagnostics Append the columns from \code{\link{R2_diagnostics}}.
 #' @param ... Arguments passed to \code{\link{R2}}, including \code{sigma2_d},
 #'   \code{gaussian.pred}, \code{lik}, \code{resid} and \code{pred}.
-#' @return A data frame with one row per comparison in list order. Columns
-#'   \code{R2_lik}, \code{R2_resid} and \code{R2_pred} contain the estimates
+#' @return A data frame with one row per baseline in list order. The
+#'   \code{comparison} column contains the names supplied in \code{reduced}.
+#'   The numeric columns \code{R2_lik}, \code{R2_resid} and \code{R2_pred}
+#'   contain the corresponding estimates from \code{\link{R2}(mod, baseline)}
 #'   or \code{NA} for unavailable or unrequested measures.
-#' @details Fit all models to the same observations. Each partial R2 measures
-#'   the change relative to its own baseline. These contributions can overlap
-#'   and need not sum to the total. Invalid comparisons stop with the name
-#'   of the offending baseline.
+#' @details Fit all models to the same observations. For example, with
+#'   \code{list(total = NULL, weight = no_weight)}, the first row gives
+#'   total R2. If \code{no_weight} omits only weight, the second row gives
+#'   the partial R2 for adding weight to that model. Subtracting the two
+#'   models' total R2 values generally gives a different number. Partial
+#'   values can overlap and need not sum to the total.
+#'
+#'   For example, \code{\link{R2_pred}} is one minus the ratio of full
+#'   to baseline prediction-error variances. A value of 0.10 means the
+#'   full model has 10 percent less prediction-error variance, while
+#'   -0.10 means it has 10 percent more. See \code{\link{R2_resid}} for
+#'   the model-specific residual quantity and \code{\link{R2_lik}} for
+#'   the likelihood transformation. Invalid comparisons stop with the
+#'   name of the offending baseline.
 #' @examples
 #' m <- lm(mpg ~ wt + hp, data = mtcars)
 #' reduced <- list(total = NULL, weight = update(m, . ~ hp),
