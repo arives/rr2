@@ -53,3 +53,19 @@ test_that("lme draws include new random coefficients at every nesting level", {
   d$yield <- y
   expect_equal(b$draws[1, ], R2(nlme::lme(yield ~ nitro, d, random = ~ 1 | Block/Variety, method = "ML")))
 })
+
+test_that("lme matches residual groups nested more finely than the random effects", {
+  set.seed(90)
+  d <- as.data.frame(nlme::Oats)
+  d <- d[sample(nrow(d)), ]
+  m <- nlme::lme(yield ~ nitro, d, random = ~ 1 | Block, method = "ML", keep.data = FALSE,
+                 correlation = nlme::corAR1(.2, form = ~ 1 | Block/Variety, fixed = TRUE))
+  e <- resid(m)
+  for (i in split(seq_len(nrow(d)), interaction(d$Block, d$Variety))) {
+    V <- .2^abs(outer(seq_along(i), seq_along(i), "-"))
+    e[i] <- tip_errors(V, e[i])
+  }
+  expect_equal(R2_pred(m), 1 - var(e) / var(d$yield))
+  d <- d[-1, ]
+  expect_error(lme_data(m), "original lme data")
+})
