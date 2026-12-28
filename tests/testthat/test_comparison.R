@@ -130,3 +130,18 @@ test_that("glmer omits empty groups with na.exclude and unequal trial totals", {
   expect_equal(n_obs(m), nrow(d) - 2L)
   expect_equal(R2_pred(m, clean), 0, tolerance = 1e-5)
 })
+
+test_that("lmer fits with zero-weight rows are rejected in both positions", {
+  d <- lme4::sleepstudy
+  d$w <- 1
+  d$w[1:3] <- 0
+  m <- lme4::lmer(Reaction ~ Days + (1 | Subject), d, weights = w, REML = FALSE)
+  clean <- lme4::lmer(Reaction ~ Days + (1 | Subject), d[-(1:3), ], weights = w, REML = FALSE)
+  for (fun in list(R2, R2_lik, R2_resid, R2_pred, R2_diagnostics)) {
+    expect_error(fun(m), "zero weight")
+    expect_error(fun(clean, m), "zero weight")
+  }
+  # An lm baseline omits the same rows itself.
+  r <- lm(Reaction ~ 1, d, weights = w)
+  expect_equal(R2(clean, r), R2(clean))
+})

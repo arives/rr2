@@ -125,4 +125,9 @@ test_that("negative binomial likelihood uses a re-estimated baseline and its off
   expect_equal(R2_lik(m), (1 - exp(2 * (ll - as.numeric(m$logLik)) / nrow(d))) /
                  (1 - exp(2 * ll / nrow(d))), tolerance = 1e-6)
   expect_equal(R2_diagnostics(m)$reduced_model, "glm.nb")
+  fixed <- function(theta) glm(nb ~ 1 + offset(o), d, family = MASS::negative.binomial(theta))
+  for (fun in list(R2, R2_lik, R2_resid, R2_pred, R2_diagnostics)) {
+    expect_error(fun(m, fixed(30)), "theta")
+  }
+  expect_warning(R2_lik(m, fixed(m$theta)), "keeps it fixed")
 })

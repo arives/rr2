@@ -191,6 +191,7 @@ validate_pair.pglmm <- function(mod, mod.r) {
   if (tolower(fam) != tolower(mod$family) || link != pglmm_link(mod)) {
     stop("mod and mod.r must have the same family and link.")
   }
+  if (mod$family == "nbinomial" && !same_shape(mod, mod.r)) nb_shape_error()
   n <- nrow(mod$X)
   if (length(y) != n) stop("mod and mod.r must use the same observations.")
   idx <- seq_len(n)

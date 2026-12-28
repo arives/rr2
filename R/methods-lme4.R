@@ -12,6 +12,18 @@ fit_method.glmerMod <- function(m) {
 #' @exportS3Method
 resid_problem.glmerMod <- function(mod, mod.r, phy = NULL) resid_problem.glm(mod, mod.r, phy)
 
+# lmer() counts zero-weight rows in the residual variance and returns an
+# infinite log-likelihood, so its estimates differ from a fit without them.
+#' @exportS3Method
+validate_pair.lmerMod <- function(mod, mod.r) {
+  for (m in list(mod, mod.r)) {
+    if (inherits(m, "lmerMod") && !all(mer_keep(m))) {
+      stop("Remove rows with zero weight before fitting lmer models.")
+    }
+  }
+  validate_pair.default(mod, mod.r)
+}
+
 # glmer.nb() rewrites the stored call as glmer() and records the number of
 # shape optimization evaluations on the final fit. A plain glmer() fit or
 # lme4::refit() with fixed shape does not have this attribute.

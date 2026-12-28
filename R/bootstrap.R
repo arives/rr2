@@ -46,6 +46,8 @@
 #'   Use a custom bootstrap for special fitting controls or random terms
 #'   that cannot be reconstructed from the fitted model frame.
 #'   A user-fixed negative binomial shape stays fixed.
+#'   Automatic refits stop if only the full model estimates its shape,
+#'   as when the reduced model comes from \code{update()}.
 #'   The ML refits of REML \code{lmer} fits
 #'   for likelihood R2 are expected and not listed in \code{warnings}.
 #'
@@ -128,7 +130,7 @@ R2_boot <- function(mod, mod.r = NULL, nsim = 999, level = 0.95, seed = NULL,
       ans[names(estimate)]
     }, warning = function(w) {
       # The original comparison already reports these expected refits.
-      if (!inherits(w, c("rr2_ml_refit", "rr2_nb_baseline"))) notes <<- c(notes, conditionMessage(w))
+      if (!inherits(w, c("rr2_ml_refit", "rr2_nb_baseline", "rr2_nb_shape"))) notes <<- c(notes, conditionMessage(w))
       invokeRestart("muffleWarning")
     }, message = function(m) invokeRestart("muffleMessage")), error = identity)
     if (length(notes)) warnings[i] <- paste(unique(notes), collapse = "\n")
@@ -168,8 +170,7 @@ paired_refits <- function(mod, mod.r, phy) {
   if (length(binomial_group_weights(mod)) || length(binomial_group_weights(mod.r))) {
     stop("Supply bootstrap for repeated binomial groups with extra weights.")
   }
-  if (inherits(mod, "glmerMod") && estimated_glmer_nb(mod) &&
-      !is.null(mod.r) && !nb_estimated(mod.r)) {
+  if (conditional_shape(mod, mod.r)) {
     stop("Estimate theta in both fits or supply bootstrap for a fixed-shape baseline.")
   }
   generate <- response_generator(mod, phy)

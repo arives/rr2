@@ -45,8 +45,16 @@ left by lme4's shape optimization. A saved fit without this marker is
 treated as fixed. Check \code{R2_diagnostics(mod)$reduced_model} for
 \code{"glm.nb"} (estimated) or \code{"glm"} (fixed).
 
+Do not use \code{update()} on a \code{glmer.nb} fit. lme4 then calls
+\code{glmer} with the previous shape fixed. rr2 warns if only the full
+model of a pair estimates its shape, but cannot recognize an updated
+full model. Call \code{glmer.nb} again for each model. For negative
+binomial phyr fits, also use \code{MASS::glm.nb} for an independent
+reduced model.
+
 For \code{lm}, \code{glm} and \code{glmer}, \eqn{n} counts rows of
 positive weight, including one row per nonempty binomial group.
+Remove zero-weight rows before fitting \code{lmer} models.
 
 For two-column binomial counts with additional weights, use the same
 groups and weights in both fits. Repeating a group and pooling its

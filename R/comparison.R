@@ -93,6 +93,7 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
     message(reason)
   }
   use <- requested & is.na(problems)
+  if (any(use)) warn_conditional_shape(mod, mod.r)
   out <- stats::setNames(rep(NA_real_, 3), names(problems))
   if (!any(use)) return(out[use])
   if (use[2] && sigma2_d == "delta" && !pglmm_extended_resid(mod)) {

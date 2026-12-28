@@ -83,6 +83,8 @@ This is a parametric bootstrap conditional on the fitted design.
   Use a custom bootstrap for special fitting controls or random terms
   that cannot be reconstructed from the fitted model frame.
   A user-fixed negative binomial shape stays fixed.
+  Automatic refits stop if only the full model estimates its shape,
+  as when the reduced model comes from \code{update()}.
   The ML refits of REML \code{lmer} fits
   for likelihood R2 are expected and not listed in \code{warnings}.
 

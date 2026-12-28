@@ -156,8 +156,10 @@ test_that("the automatic glmer.nb baseline estimates its own theta with a warnin
   fixed <- glm(y ~ offset(o), data = d, family = family(m))
   expect_warning(a <- R2_lik(m), "estimates its own theta")
   expect_equal(a, R2_lik(m, r))
-  expect_lt(a, R2_lik(m, fixed))
-  expect_error(R2_boot(m, fixed, nsim = 2, resid = FALSE), "Estimate theta")
+  expect_warning(b <- R2_lik(m, fixed), "keeps it fixed")
+  expect_lt(a, b)
+  expect_warning(expect_error(R2_boot(m, fixed, nsim = 2, resid = FALSE), "Estimate theta"),
+                 "keeps it fixed")
   expect_warning(expect_message(b <- R2(m), "R2_resid"), "estimates its own theta")
   expect_equal(b[["R2_pred"]], R2_pred(m, r))
   expect_no_warning(R2_lik(m, r))
@@ -185,4 +187,25 @@ test_that("fixed-shape negative binomial fits retain their numerical theta", {
   expect_equal(nb_theta(response_refitter(m)(d$y)), 30)
   expect_equal(R2_boot(m, nsim = 2, seed = 1, resid = FALSE)$draws,
                R2_boot(m, ref(30), nsim = 2, seed = 1, resid = FALSE)$draws)
+})
+
+test_that("a reduced fit from update() of glmer.nb gives a warning about its fixed theta", {
+  set.seed(3)
+  d <- data.frame(x = rnorm(200), g = factor(rep(1:20, 10)))
+  d$y <- rnbinom(200, mu = exp(0.8 * d$x + rnorm(20, sd = 0.5)[d$g]), size = 1.5)
+  m <- lme4::glmer.nb(y ~ x + (1 | g), data = d)
+  r <- update(m, . ~ . - x)
+  expect_equal(nb_theta(r), nb_theta(m))
+  expect_warning(a <- R2_lik(m, r), "Fit mod.r with lme4::glmer.nb")
+  expect_no_warning(b <- R2_lik(m, lme4::glmer.nb(y ~ 1 + (1 | g), data = d)))
+  expect_gt(a, b)
+  w <- capture_warnings(R2_compare(m, list(x = r), diagnostics = TRUE))
+  expect_equal(sum(grepl("keeps it fixed", w)), 1)
+  z <- suppressWarnings(R2_boot(m, r, nsim = 2, resid = FALSE,
+                                bootstrap = function(...) list(m, r)))
+  expect_true(all(is.na(z$warnings)))
+  # Both shapes were fixed by the user, so nothing is estimated in one only.
+  f <- lme4::glmer(y ~ x + (1 | g), data = d, family = MASS::negative.binomial(2))
+  g <- suppressWarnings(update(f, . ~ . - x)) # lme4 convergence check
+  expect_no_warning(R2_lik(f, g))
 })

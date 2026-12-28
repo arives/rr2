@@ -123,7 +123,7 @@ validate_pair.default <- function(mod, mod.r) {
   }
   if (type %in% c("glm", "negbin", "glmerMod") && !same_family(mod, mod.r)) {
     if (is_nb(mod) && is_nb(mod.r) && family(mod)$link == family(mod.r)$link) {
-      stop("Use the same family and link with matching fixed theta or estimate theta in both fits.")
+      nb_shape_error()
     }
     stop("mod and mod.r must have the same family and link.")
   }
@@ -192,12 +192,41 @@ fitted_rows <- function(y, rows, w = NULL) {
 # shape captured by the family or stored in the fitted object.
 nb_theta <- function(m) {
   if (inherits(m, "negbin")) return(m$theta)
+  if (is_pglmm(m)) return(m$theta)
   if (inherits(m, "glmerMod")) return(lme4::getME(m, "glmer.nb.theta"))
   environment(family(m)$variance)[[".Theta"]]
 }
 
 nb_estimated <- function(m) {
+  if (is_pglmm(m)) return(m$family == "nbinomial")
   inherits(m, "negbin") || (inherits(m, "glmerMod") && estimated_glmer_nb(m))
+}
+
+# A reduced fit may hold the shape at the estimate of the full model, but
+# cannot estimate a shape that the full model holds fixed.
+same_shape <- function(mod, mod.r) {
+  if (nb_estimated(mod) && nb_estimated(mod.r)) return(TRUE)
+  if (nb_estimated(mod.r)) return(FALSE)
+  isTRUE(nb_theta(mod) == nb_theta(mod.r))
+}
+
+nb_shape_error <- function() {
+  stop("Use the same family and link with matching fixed theta or estimate theta in both fits.",
+       call. = FALSE)
+}
+
+# update() of a glmer.nb() fit calls glmer() with the estimated shape fixed.
+conditional_shape <- function(mod, mod.r) {
+  !is.null(mod.r) && nb_estimated(mod) && !nb_estimated(mod.r)
+}
+
+warn_conditional_shape <- function(mod, mod.r) {
+  if (!conditional_shape(mod, mod.r)) return(invisible(NULL))
+  warning(warningCondition(paste(
+    "mod estimates its negative binomial theta but mod.r keeps it fixed at the same value,",
+    "as after update() of a glmer.nb fit. Fit mod.r with lme4::glmer.nb or MASS::glm.nb",
+    "to estimate theta in both models."
+  ), class = "rr2_nb_shape"))
 }
 
 same_family <- function(mod, mod.r) {
@@ -205,9 +234,5 @@ same_family <- function(mod, mod.r) {
   b <- family(mod.r)
   if (a$link != b$link) return(FALSE)
   if (!is_nb(mod) || !is_nb(mod.r)) return(a$family == b$family)
-  if (nb_estimated(mod) && nb_estimated(mod.r)) return(TRUE)
-  if (nb_estimated(mod.r)) return(FALSE)
-  x <- nb_theta(mod)
-  y <- nb_theta(mod.r)
-  isTRUE(x == y)
+  same_shape(mod, mod.r)
 }

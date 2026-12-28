@@ -128,10 +128,12 @@ each bootstrap fit estimate their own negative binomial shape. For
 `glmer()` with a user-specified shape, rr2 keeps that shape fixed.
 Check `R2_diagnostics(fit)$reduced_model` for `"glm.nb"` (estimated) or
 `"glm"` (fixed). A saved mixed model without lme4's `nevals` marker
-is treated as fixed.
+is treated as fixed. Do not use `update()` on a `glmer.nb()` fit, because
+lme4 then keeps the previous shape fixed. Call `glmer.nb()` for each model.
 
 For `glmer()`, all three scores omit zero-weight observations and empty
-binomial groups. Remove those rows before automatic bootstrapping.
+binomial groups. Remove those rows before automatic bootstrapping, and
+before fitting any `lmer()` model.
 
 Gamma GLMs and GLMMs use working residuals on the fitted link scale.
 
