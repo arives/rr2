@@ -47,6 +47,6 @@ isolates the contribution of days given the subject intercepts.
 install.packages("rr2")
 ```
 
-This site documents the development version. Some models and functions
-are newer than the CRAN release. See the [changelog](news/index.html)
-for additions and changes to estimates.
+This site documents version 1.2.0. It adds functions and supported models,
+and **some estimates differ from version 1.1.1**. Read the
+[changelog](news/index.html) before updating an analysis.
