@@ -20,7 +20,10 @@ family. Negative binomial GLMs fitted with \code{MASS::glm.nb} are supported.}
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
 Use the same family, link, prior weights and numbers of trials. The
-variance and correlation structures of \code{gls} fits may differ.}
+variance and correlation structures of \code{gls} and \code{lme}
+fits may differ. An \code{lme} full model can be compared with
+\code{lme}, \code{gls} or \code{lm}. Use a \code{gls} baseline to
+drop the random effects while retaining residual correlation.}
 
 \item{sigma2_d}{Distribution-specific variance used by \code{\link{R2_resid}}.
 The default \code{"s2w"} uses working residuals. For binomial logit models
@@ -48,6 +51,7 @@ where the subscripts denote the full and reduced models. Omit
 \code{lm} it is the residual sum of squares divided by the sample size.
 For \code{nlme::lme}, use the mean of the fitted within-group
 variances across observations, including the variance function.
+Apply the same convention to a reduced \code{gls} in this comparison.
 For an independent weighted \code{lm} baseline, multiply its ML scale
 estimate by the mean inverse weight. Use ML when fixed effects differ.
 

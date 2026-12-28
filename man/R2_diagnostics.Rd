@@ -13,7 +13,10 @@ R2_diagnostics(mod, mod.r = NULL, phy = NULL)
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
 Use the same family, link, prior weights and numbers of trials. The
-variance and correlation structures of \code{gls} fits may differ.}
+variance and correlation structures of \code{gls} and \code{lme}
+fits may differ. An \code{lme} full model can be compared with
+\code{lme}, \code{gls} or \code{lm}. Use a \code{gls} baseline to
+drop the random effects while retaining residual correlation.}
 
 \item{phy}{Phylogeny of class \code{phylo}, required for prediction and
 residual R2 of \code{phylolm} models.}

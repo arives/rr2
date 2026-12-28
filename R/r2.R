@@ -67,7 +67,10 @@
 #'   \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.
 #' @param mod.r Optional reduced model fitted to the same response and observations.
 #'   Use the same family, link, prior weights and numbers of trials. The
-#'   variance and correlation structures of \code{gls} fits may differ.
+#'   variance and correlation structures of \code{gls} and \code{lme}
+#'   fits may differ. An \code{lme} full model can be compared with
+#'   \code{lme}, \code{gls} or \code{lm}. Use a \code{gls} baseline to
+#'   drop the random effects while retaining residual correlation.
 #' @param phy Phylogeny of class \code{phylo}, required for prediction and
 #'   residual R2 of \code{phylolm} models.
 #' @param sigma2_d Distribution-specific variance used by \code{\link{R2_resid}}.

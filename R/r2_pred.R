@@ -278,28 +278,29 @@ R2_pred.phylolm <- function(mod, mod.r, phy) {
   1 - error.var(mod) / error.var(mod.r)
 }
 
-R2_pred.gls <- function(mod, mod.r) {
-  error.var <- function(m) {
-    r <- as.vector(m$residuals)
-    if (inherits(m, "lm")) return(response_error_var(m))
-    if (is.null(m$modelStruct$corStruct)) return(var(r))
-    V <- nlme::corMatrix(m$modelStruct$corStruct)
-    w <- attr(m$modelStruct$varStruct, "weights")
-    if (is.list(V)) {
-      # nlme stores the correlations and weights by group, but returns
-      # residuals in the original data order. Groups are independent.
-      r <- r[order(m$groups)]
-      if (!is.null(w)) r <- w * r
-      groups <- rep(seq_along(V), vapply(V, nrow, integer(1)))
-      errors <- unlist(Map(conditional_errors, V, split(r, groups)), use.names = FALSE)
-    } else {
-      if (!is.null(w)) r <- w * r
-      errors <- conditional_errors(V, r)
-    }
-    if (!is.null(w)) errors <- errors / w
-    var(errors)
+gls_error_var <- function(m) {
+  r <- as.vector(m$residuals)
+  if (inherits(m, "lm")) return(response_error_var(m))
+  if (is.null(m$modelStruct$corStruct)) return(var(r))
+  V <- nlme::corMatrix(m$modelStruct$corStruct)
+  w <- attr(m$modelStruct$varStruct, "weights")
+  if (is.list(V)) {
+    # nlme stores the correlations and weights by group, but returns
+    # residuals in the original data order. Groups are independent.
+    r <- r[order(m$groups)]
+    if (!is.null(w)) r <- w * r
+    groups <- rep(seq_along(V), vapply(V, nrow, integer(1)))
+    errors <- unlist(Map(conditional_errors, V, split(r, groups)), use.names = FALSE)
+  } else {
+    if (!is.null(w)) r <- w * r
+    errors <- conditional_errors(V, r)
   }
-  1 - error.var(mod) / error.var(mod.r)
+  if (!is.null(w)) errors <- errors / w
+  var(errors)
+}
+
+R2_pred.gls <- function(mod, mod.r) {
+  1 - gls_error_var(mod) / gls_error_var(mod.r)
 }
 
 R2_pred.binaryPGLMM <- function(mod = NULL, mod.r = NULL) {

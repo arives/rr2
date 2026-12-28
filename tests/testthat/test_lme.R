@@ -69,3 +69,25 @@ test_that("lme matches residual groups nested more finely than the random effect
   d <- d[-1, ]
   expect_error(lme_data(m), "original lme data")
 })
+
+test_that("a GLS baseline can drop the random effects while retaining correlated errors", {
+  d <- as.data.frame(nlme::Orthodont)
+  m <- nlme::lme(distance ~ age, d, random = ~ 1 | Subject, method = "ML",
+                 correlation = nlme::corAR1(.2, form = ~ 1 | Subject, fixed = TRUE),
+                 weights = nlme::varFixed(~ age))
+  r <- nlme::gls(distance ~ age, d, method = "ML",
+                 correlation = nlme::corAR1(.2, form = ~ 1 | Subject, fixed = TRUE),
+                 weights = nlme::varFixed(~ age))
+  expect_equal(R2_resid(m, r), 1 - sigma(m)^2 / sigma(r)^2)
+  error_var <- function(fit) {
+    e <- resid(fit)
+    for (i in split(seq_len(nrow(d)), d$Subject)) {
+      V <- .2^abs(outer(seq_along(i), seq_along(i), "-")) * sqrt(outer(d$age[i], d$age[i]))
+      e[i] <- tip_errors(V, e[i])
+    }
+    var(e)
+  }
+  expect_equal(R2_pred(m, r), 1 - error_var(m) / error_var(r))
+  expect_equal(R2_lik(m, r), 1 - exp(2 * as.numeric(logLik(r) - logLik(m)) / nrow(d)))
+  expect_equal(R2_diagnostics(m, r)$resid_status, "available")
+})

@@ -22,6 +22,7 @@
 #' \code{lm} it is the residual sum of squares divided by the sample size.
 #' For \code{nlme::lme}, use the mean of the fitted within-group
 #' variances across observations, including the variance function.
+#' Apply the same convention to a reduced \code{gls} in this comparison.
 #' For an independent weighted \code{lm} baseline, multiply its ML scale
 #' estimate by the mean inverse weight. Use ML when fixed effects differ.
 #'

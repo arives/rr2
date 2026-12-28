@@ -116,7 +116,7 @@ validate_pair <- function(mod, mod.r) {
   mod.r <- as_lmer(mod.r)
   allowed <- switch(class(mod)[1], lm = "lm", glm = "glm", negbin = "negbin",
                     lmerMod = c("lmerMod", "lm"), glmerMod = c("glmerMod", "glm"),
-                    phylolm = c("phylolm", "lm"), gls = c("gls", "lm"), lme = c("lme", "lm"),
+                    phylolm = c("phylolm", "lm"), gls = c("gls", "lm"), lme = c("lme", "gls", "lm"),
                     phyloglm = c("phyloglm", "glm"), binaryPGLMM = c("binaryPGLMM", "glm"))
   if (is.null(allowed)) stop("Unsupported model class for mod.")
   if (is.null(mod.r)) return(invisible(NULL))

@@ -26,7 +26,7 @@ lme_blocks <- function(m) {
 }
 
 lme_error_var <- function(m) {
-  if (inherits(m, "lm")) return(response_error_var(m))
+  if (inherits(m, c("lm", "gls"))) return(gls_error_var(m))
   r <- m$residuals[, ncol(m$residuals)]
   sd <- lme_sd(m)
   for (block in lme_blocks(m)) {
@@ -38,6 +38,10 @@ lme_error_var <- function(m) {
 
 lme_resid_var <- function(m) {
   if (inherits(m, "lm")) return(gls_scaled_var(m))
+  if (inherits(m, "gls")) {
+    w <- attr(m$modelStruct$varStruct, "weights")
+    return(if (is.null(w)) m$sigma^2 else m$sigma^2 * mean(1 / w^2))
+  }
   mean(lme_sd(m)^2)
 }
 
