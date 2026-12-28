@@ -32,7 +32,7 @@ tmb_zi <- function(m) {
 }
 
 tmb_lik_problem <- function(m) {
-  if (isTRUE(m$modelInfo$REML)) return("Refit glmmTMB models with REML = FALSE for R2_lik.")
+  if (is_reml_fit(m)) return("Refit glmmTMB models with REML = FALSE for R2_lik.")
   if (length(m$modelInfo$priors)) return("R2_lik requires a glmmTMB fit without priors.")
   if (!isTRUE(m$fit$convergence == 0) || identical(m$sdr$pdHess, FALSE)) {
     return("R2_lik requires a converged glmmTMB fit with a positive definite Hessian.")

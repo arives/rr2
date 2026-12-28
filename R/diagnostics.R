@@ -44,14 +44,17 @@ measure_problems <- function(mod, mod.r) {
 
 fit_method <- function(m) {
   if (inherits(m, "glmmTMB")) {
-    if (isTRUE(m$modelInfo$REML)) return("REML")
+    if (is_reml_fit(m)) return("REML")
     return(if (ncol(glmmTMB::getME(m, "Z"))) "Laplace" else "ML")
   }
   if (is_pglmm(m)) {
     if (isTRUE(m$bayes)) return("Bayesian")
-    if (m$family != "gaussian") return(if (is.null(m$method)) "PQL" else m$method)
+    if (m$family != "gaussian") {
+      method <- if (is.null(m$method)) "PQL" else m$method
+      return(if (is_reml_fit(m)) paste(method, "(REML)") else method)
+    }
   }
-  if (inherits(m, "lmerMod")) return(if (lme4::isREML(m)) "REML" else "ML")
+  if (inherits(m, "lmerMod")) return(if (is_reml_fit(m)) "REML" else "ML")
   if (inherits(m, "glmerMod")) {
     k <- lme4::getME(m, "devcomp")$dims[["nAGQ"]]
     return(if (k == 1) "Laplace" else paste0("nAGQ = ", k))
@@ -59,7 +62,7 @@ fit_method <- function(m) {
   if (inherits(m, c("gls", "lme", "phyloglm"))) return(m$method)
   if (inherits(m, "binaryPGLMM")) return("PQL")
   if (inherits(m, "glm") && grepl("^quasi", family(m)$family)) return("quasi")
-  if (isTRUE(m$REML)) "REML" else "ML"
+  if (is_reml_fit(m)) "REML" else "ML"
 }
 
 baseline_class <- function(mod) {

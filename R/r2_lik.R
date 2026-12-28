@@ -208,6 +208,8 @@ likelihood_r2 <- function(ll, ll.r, n, discrete = FALSE) {
 }
 
 model_loglik <- function(m) {
+  # Final check after any automatic baseline construction or lmer ML refit.
+  if (is_reml_fit(m)) stop("R2_lik cannot use a REML likelihood. Refit with ML.")
   if (inherits(m, "glm") && family(m)$family == "Gamma") {
     # logLik.glm uses an approximate dispersion for Gamma. Estimate the
     # common shape by ML, with prior weights multiplying the log densities.
@@ -229,11 +231,11 @@ R2_lik.lm <- function(mod, mod.r) {
 }
 
 R2_lik.lmerMod <- function(mod, mod.r) {
-  if (lme4::isREML(mod)) {
+  if (is_reml_fit(mod)) {
     mod <- lme4::refitML(mod)
     warning("mod updated with REML = F")
   }
-  if (inherits(mod.r, "lmerMod") && lme4::isREML(mod.r)) {
+  if (inherits(mod.r, "lmerMod") && is_reml_fit(mod.r)) {
     mod.r <- lme4::refitML(mod.r)
     warning("mod.r updated with REML = F")
   }

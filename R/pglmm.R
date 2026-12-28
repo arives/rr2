@@ -173,7 +173,7 @@ pglmm_lik_problem <- function(mod) {
   if (mod$family != "gaussian" && !identical(mod$method, "Laplace")) {
     return("R2_lik requires a likelihood. Refit PQL models with method = 'Laplace'.")
   }
-  if (isTRUE(mod$REML)) return("Refit pglmm models with REML = FALSE for R2_lik.")
+  if (is_reml_fit(mod)) return("Refit pglmm models with REML = FALSE for R2_lik.")
   NULL
 }
 

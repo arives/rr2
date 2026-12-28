@@ -76,16 +76,31 @@ binomial_group_weights <- function(m) {
   stats::setNames(as.numeric(w[idx]), rownames(mf)[idx])
 }
 
+# Use the fitted metadata, never re-evaluate the original call. Some
+# fitters accept and retain a numeric REML flag (isTRUE(1) is FALSE).
+is_reml_fit <- function(m) {
+  if (inherits(m, "lmerMod")) return(lme4::isREML(m))
+  if (inherits(m, c("gls", "lme"))) return(isTRUE(m$method == "REML"))
+  if (inherits(m, "glmmTMB")) {
+    flag <- m$modelInfo$REML
+  } else if (is_pglmm(m) || inherits(m, "phylolm")) {
+    flag <- m$REML
+  } else {
+    return(FALSE)
+  }
+  isTRUE(as.logical(flag))
+}
+
 likelihood_problem <- function(m) {
   if (inherits(m, "glmmTMB")) return(tmb_lik_problem(m))
   if (is_pglmm(m)) return(pglmm_lik_problem(m))
-  if (inherits(m, "lme") && identical(m$method, "REML")) {
+  if (inherits(m, "lme") && is_reml_fit(m)) {
     return("Refit lme models with method = 'ML' for R2_lik.")
   }
-  if (inherits(m, "gls") && identical(m$method, "REML")) {
+  if (inherits(m, "gls") && is_reml_fit(m)) {
     return("Refit gls models with method = 'ML' for R2_lik.")
   }
-  if (inherits(m, "phylolm") && isTRUE(m$REML)) {
+  if (inherits(m, "phylolm") && is_reml_fit(m)) {
     return("Refit phylolm models with REML = FALSE for R2_lik.")
   }
   if (inherits(m, "phyloglm") && identical(m$method, "poisson_GEE")) {

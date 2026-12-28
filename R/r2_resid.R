@@ -361,7 +361,7 @@ R2_resid.pglmm <- function(mod, mod.r, sigma2_d) {
 # term is part of the PGLS error, scaled by the total branch length per tip.
 pglmm_resid_var <- function(mod) {
   if (inherits(mod, "lm")) return(stats::deviance(mod) / stats::nobs(mod))
-  if (isTRUE(mod$REML)) warning("The model was fitted with REML.")
+  if (is_reml_fit(mod)) warning("The model was fitted with REML.")
   s2 <- as.numeric(mod$s2resid)
   if (inherits(mod, "pglmm_compare")) {
     phy <- mod$phy
