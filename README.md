@@ -50,18 +50,70 @@ the phylogeny as `phy` for residual and prediction R².
 |----|----|----|----|
 | `lm`, `lmer`, `lmerTest::lmer` | Yes | Yes | Yes |
 | `phylolm` | ML | Yes | Yes |
-| `glm`, `glmer` | Requires likelihood | Binomial and Poisson | Yes |
+| `glm`, `glmer` | Requires likelihood | Binomial, Poisson and Gamma | Yes |
+| `MASS::glm.nb` | Yes | Yes | Yes |
+| `nlme::lme` | ML | Yes | Yes |
+| `glmmTMB::glmmTMB` | ML | See below | Yes |
 | `gls` | ML | Phylogenetic | Yes |
 | `rr2::binaryPGLMM` | No | Yes | Yes |
 | `phyloglm` | Logistic only | No | No |
 | `phyr::pglmm`, `phyr::pglmm_compare` | ML | See below | Yes |
 
-For likelihood R², use `method = "ML"` with `gls` and `REML = FALSE`
-with `lmer`, `phylolm` and `pglmm`. For `lmer`, rr2 refits restricted
-models by ML for likelihood R² only. Discrete responses use Ives’s
-Nagelkerke correction based on the reduced log-likelihood. Continuous
-responses use the ordinary likelihood ratio transformation. See
-`?R2_lik`.
+For likelihood R², use `method = "ML"` with `gls` and `lme`, and
+`REML = FALSE` with `lmer`, `phylolm`, `glmmTMB` and `pglmm`. For
+`lmer`, rr2 refits restricted models by ML for likelihood R² only.
+Discrete responses use Ives’s Nagelkerke correction based on the reduced
+log-likelihood. Continuous responses use the ordinary likelihood ratio
+transformation. See `?R2_lik`.
+
+## Mixed models and generalized regressions
+
+For an `nlme::lme` model, residual R² uses the mean fitted within-group
+variance. Prediction R² includes the fitted random effects. With
+residual correlation, rr2 also predicts each remaining error from the
+other errors in its correlation block. The following comparison retains
+the subject intercepts and removes the fixed effect of age.
+
+``` r
+library(rr2)
+d <- as.data.frame(nlme::Orthodont)
+m <- nlme::lme(distance ~ age, random = ~ 1 | Subject, data = d, method = "ML")
+r <- nlme::lme(distance ~ 1, random = ~ 1 | Subject, data = d, method = "ML")
+R2(m, r)
+```
+
+    ##    R2_lik  R2_resid   R2_pred
+    ## 0.4870657 0.5894030 0.6084833
+
+For negative binomial regressions fitted by `MASS::glm.nb()`, the
+automatic baseline and each bootstrap fit estimate their own shape.
+Gamma GLMs and GLMMs use working residuals on the fitted link scale.
+
+The optional **glmmTMB** package supports Gaussian, binomial, Poisson,
+negative binomial (`nbinom1`, `nbinom2`, `nbinom12`), Gamma, beta and
+beta-binomial comparisons in rr2. A supplied baseline lets you keep
+specific random effects, dispersion predictors or zero-inflation terms.
+The automatic baseline retains the family, link, weights and offsets,
+with intercepts for the mean, zero inflation and dispersion as
+applicable.
+
+``` r
+d <- lme4::cbpp
+m <- glmmTMB::glmmTMB(cbind(incidence, size - incidence) ~ period + (1 | herd),
+                      family = binomial(), data = d)
+R2(m)
+R2_diagnostics(m)
+```
+
+- For likelihood R² use converged ML fits without priors.
+- Gaussian residual R² requires the identity link and averages the
+  fitted residual variances. Other families use working residuals by
+  default. For discrete responses with constant zero inflation, these
+  account for the probability of an extra zero. Varying zero inflation
+  and zero-inflated continuous models have no residual R² in rr2.
+- Predictions include fitted random effects and zero inflation. For
+  bootstrap refits, keep the original data available and specify the
+  predictors explicitly.
 
 ## Comparing several reduced models
 

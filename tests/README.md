@@ -25,12 +25,13 @@ All files below are in `tests/testthat`. Each test file starts with `test_`.
 | --- | --- |
 | `baselines`, `comparison` | Automatic versus supplied baselines, model compatibility, row identity, weights and trial counts |
 | `likelihood`, `generalized`, `utils` | Likelihood corrections, links, residual scales, random effects and partial R2 |
+| `glmmTMB`, `lme` | Mixed-model families, random coefficients, dispersion, zero inflation and residual correlation |
 | `gls`, `phylogeny`, `binaryPGLMM` | Correlation blocks, tree transformations, prediction, tip order and convergence |
 | `pglmm`, `pglmm_compare`, `pglmm_families` | Community, comparative and family-specific phyr fits |
 | `pglmm_compat` | Older object layouts and optional backends, using small stored-field examples |
 | `compare`, `diagnostics` | Named comparison tables and reported availability of each measure |
 | `bootstrap` | Paired draws, intervals, random seeds, warning and failure accounting |
-| `bootstrap_regression`, `bootstrap_correlated`, `bootstrap_pglmm` | Simulation and refitting for each group of model classes |
+| `bootstrap_regression`, `bootstrap_correlated`, `bootstrap_pglmm`, `bootstrap_glmmTMB` | Simulation and refitting for each group of model classes |
 
 ## Writing a regression test
 

@@ -1,5 +1,10 @@
 # rr2 (development version)
 
+* Added support for `glmmTMB` fits, including random slopes, dispersion models and zero-inflated counts. Prediction R2 uses the overall response mean. Residual R2 for zero-inflated models requires a discrete family with constant zero inflation.
+* Added `nlme::lme()` comparisons with nested random effects, variance functions and residual correlation. Use ML for likelihood R2.
+* Added standalone `MASS::glm.nb()` comparisons and Gamma residual R2 for GLMs and `glmer()` fits. Negative binomial baselines and bootstrap refits estimate their own shape.
+* The new model classes work with `R2_compare()`, `R2_diagnostics()` and `R2_boot()`.
+
 * Added `R2_compare()` for named comparisons against multiple reduced fits and `R2_diagnostics()` to check the observations, fitting methods, baseline and available measures.
 * Added `R2_boot()` for paired parametric bootstrap intervals for total and partial R2. It returns the replicate estimates, warnings and failures, and accepts custom refits.
 * Two-column grouped binomial counts with additional weights require a custom bootstrap to preserve the grouping.
