@@ -33,7 +33,22 @@ fitted_tree <- function(m, phy) {
   phy
 }
 
+# phylolm 2.7.0 records input_error in the call but does not store the
+# evaluated variances. Do not re-evaluate an expression that may have changed.
+phylolm_cov_problem <- function(m) {
+  if (!inherits(m, "phylolm")) return(NULL)
+  if (identical(m$model, "GC")) {
+    return("Covariance calculations are unavailable for phylolm model = 'GC'.")
+  }
+  if (!is.null(m[["input_error"]]) || !is.null(m$call[["input_error"]])) {
+    return("Covariance calculations are unavailable for phylolm fits with input_error.")
+  }
+  NULL
+}
+
 phylolm_transform <- function(m, phy) {
+  problem <- phylolm_cov_problem(m)
+  if (!is.null(problem)) stop(problem)
   phy <- fitted_tree(m, phy)
   params <- NULL
   ou <- m$model %in% c("OUrandomRoot", "OUfixedRoot")
@@ -98,13 +113,17 @@ lik_problem.phylolm <- function(m) {
   if (is_reml_fit(m)) "Refit phylolm models with REML = FALSE for R2_lik."
 }
 
-needs_phy <- function(phy) {
+needs_phy <- function(mod, mod.r, phy) {
+  for (m in list(mod, mod.r)) {
+    problem <- phylolm_cov_problem(m)
+    if (!is.null(problem)) return(problem)
+  }
   if (is.null(phy)) "Supply the fitted phylogeny as phy for R2_resid and R2_pred of phylolm models."
 }
 #' @exportS3Method
-resid_problem.phylolm <- function(mod, mod.r, phy = NULL) needs_phy(phy)
+resid_problem.phylolm <- function(mod, mod.r, phy = NULL) needs_phy(mod, mod.r, phy)
 #' @exportS3Method
-pred_problem.phylolm <- function(mod, mod.r, phy = NULL) needs_phy(phy)
+pred_problem.phylolm <- function(mod, mod.r, phy = NULL) needs_phy(mod, mod.r, phy)
 
 #' @exportS3Method
 resid_r2.phylolm <- function(mod, mod.r, phy = NULL, sigma2_d = "s2w") {

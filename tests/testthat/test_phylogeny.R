@@ -167,3 +167,27 @@ test_that("trend models use the fitted trend and Brownian covariance", {
   expect_equal(z[["R2_resid"]], 1 - s2 * sum(phy$edge.length) / sum((d$y - mean(d$y))^2))
   expect_equal(unname(coef(response_refitter(m, phy)(m$y))), unname(coef(m)))
 })
+
+test_that("unknown phylolm covariance components cannot be silently dropped", {
+  ex <- tree_example()
+  m <- phylolm::phylolm(y ~ x, ex$data, ex$phy)
+  if ("input_error" %in% names(formals(phylolm::phylolm))) {
+    v <- setNames(rep(0.05, nrow(ex$data)), rownames(ex$data))
+    err <- phylolm::phylolm(y ~ x, ex$data, ex$phy, input_error = v)
+    gc_fit <- phylolm::phylolm(y ~ x, ex$data, ex$phy, model = "GC")
+  } else {
+    err <- gc_fit <- m
+    err$call$input_error <- quote(v)
+    gc_fit$model <- "GC"
+  }
+  for (fit in list(err, gc_fit)) {
+    expect_message(ans <- R2(fit, phy = ex$phy), "Covariance")
+    expect_equal(ans, c(R2_lik = R2_lik(fit)))
+    expect_match(R2_diagnostics(m, fit, ex$phy)$resid_status, "Covariance")
+    expect_error(R2_pred(m, fit, phy = ex$phy), "Covariance")
+    expect_error(R2_resid(fit, phy = ex$phy), "Covariance")
+    expect_error(transf_phy(fit, ex$phy), "Covariance")
+    expect_error(R2_boot(m, fit, phy = ex$phy, nsim = 2, resid = FALSE,
+                         pred = FALSE), "Covariance")
+  }
+})
