@@ -46,7 +46,7 @@ fit_method <- function(m) {
     k <- lme4::getME(m, "devcomp")$dims[["nAGQ"]]
     return(if (k == 1) "Laplace" else paste0("nAGQ = ", k))
   }
-  if (inherits(m, c("gls", "phyloglm"))) return(m$method)
+  if (inherits(m, c("gls", "lme", "phyloglm"))) return(m$method)
   if (inherits(m, "binaryPGLMM")) return("PQL")
   if (inherits(m, "glm") && grepl("^quasi", family(m)$family)) return("quasi")
   if (isTRUE(m$REML)) "REML" else "ML"

@@ -8,7 +8,7 @@ R2_compare(mod, reduced, phy = NULL, ..., diagnostics = FALSE)
 }
 \arguments{
 \item{mod}{A fitted \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
-\code{phylolm}, \code{phyloglm}, \code{gls}, \code{binaryPGLMM},
+\code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme}, \code{binaryPGLMM},
 \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.}
 
 \item{reduced}{A named list of reduced model fits. Use a \code{NULL}

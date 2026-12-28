@@ -39,6 +39,10 @@ affect the fitted model and each retained row contributes one error.
 For zero-inflated phyr models the predicted mean includes the probability
 of an extra zero. Non-Gaussian phyr models use fitted means.
 
+For \code{nlme::lme}, predictions include the fitted random effects.
+With correlated errors, each remaining residual is predicted from the
+others in its correlation block, accounting for the variance function.
+
 For \code{phylolm}, \code{gls} and Gaussian phyr models with
 \code{gaussian.pred = "tip_rm"}, each residual is predicted conditionally
 on the others using the fitted covariance matrix. The parameters are

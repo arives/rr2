@@ -2,7 +2,10 @@
 # functions describe the covariance model, so they may differ between fits.
 comparison_data <- function(m) {
   w <- NULL
-  if (inherits(m, "gls")) {
+  if (inherits(m, "lme")) {
+    y <- lme_response(m)
+    rows <- rownames(m$fitted)
+  } else if (inherits(m, "gls")) {
     y <- m$fitted + m$residuals
     rows <- names(y)
   } else if (inherits(m, c("phylolm", "phyloglm", "binaryPGLMM"))) {
@@ -28,7 +31,7 @@ comparison_data <- function(m) {
 
 check_comparison <- function(mod, mod.r) {
   if (is.null(mod.r) || is_pglmm(mod)) return(invisible(NULL))
-  supported <- c("lm", "merMod", "gls", "phylolm", "phyloglm", "binaryPGLMM")
+  supported <- c("lm", "merMod", "gls", "lme", "phylolm", "phyloglm", "binaryPGLMM")
   if (!inherits(mod, supported) || !inherits(mod.r, supported)) {
     stop("Invalid model class for mod or mod.r.")
   }
@@ -49,7 +52,7 @@ check_comparison <- function(mod, mod.r) {
   }
   # An lm baseline can express the independent part of a GLS covariance
   # through its precision weights (e.g. inverse tip heights).
-  if (!inherits(mod, "gls") && !isTRUE(all.equal(a$w, b$w[idx], tolerance = 1e-12))) {
+  if (!inherits(mod, c("gls", "lme")) && !isTRUE(all.equal(a$w, b$w[idx], tolerance = 1e-12))) {
     stop("mod and mod.r must have the same weights or numbers of trials.")
   }
   invisible(NULL)
@@ -75,6 +78,9 @@ binomial_group_weights <- function(m) {
 
 likelihood_problem <- function(m) {
   if (is_pglmm(m)) return(pglmm_lik_problem(m))
+  if (inherits(m, "lme") && identical(m$method, "REML")) {
+    return("Refit lme models with method = 'ML' for R2_lik.")
+  }
   if (inherits(m, "gls") && identical(m$method, "REML")) {
     return("Refit gls models with method = 'ML' for R2_lik.")
   }
@@ -108,7 +114,7 @@ validate_pair <- function(mod, mod.r) {
   mod.r <- as_lmer(mod.r)
   allowed <- switch(class(mod)[1], lm = "lm", glm = "glm", negbin = "negbin",
                     lmerMod = c("lmerMod", "lm"), glmerMod = c("glmerMod", "glm"),
-                    phylolm = c("phylolm", "lm"), gls = c("gls", "lm"),
+                    phylolm = c("phylolm", "lm"), gls = c("gls", "lm"), lme = c("lme", "lm"),
                     phyloglm = c("phyloglm", "glm"), binaryPGLMM = c("binaryPGLMM", "glm"))
   if (is.null(allowed)) stop("Unsupported model class for mod.")
   if (is.null(mod.r)) return(invisible(NULL))
@@ -129,6 +135,7 @@ automatic_baseline <- function(mod, use) {
     return(pglmm_null_model(mod))
   }
   if (inherits(mod, c("lm", "merMod"))) return(null_model(mod))
+  if (inherits(mod, "lme")) return(lm(lme_response(mod) ~ 1))
   y <- if (inherits(mod, "gls")) mod$fitted + mod$residuals else mod$y
   if (inherits(mod, c("gls", "phylolm"))) return(lm(y ~ 1))
   if (any(y < 0 | y > 1)) y <- cbind(y, mod$size - y)
@@ -157,7 +164,7 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
   type <- if (is_pglmm(mod)) "pglmm" else if (inherits(mod, "negbin")) "glm" else class(mod)[1]
   if (use[1]) {
     out[1] <- switch(type,
-      lm = , gls = R2_lik.lm(mod, mod.r),
+      lm = , lme = , gls = R2_lik.lm(mod, mod.r),
       glm = , glmerMod = R2_lik.glm(mod, mod.r),
       lmerMod = R2_lik.lmerMod(mod, mod.r),
       phylolm = R2_lik.phylolm(mod, mod.r),
@@ -168,6 +175,7 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
     out[2] <- switch(type,
       lm = R2_resid.lm(mod, mod.r),
       glm = , glmerMod = , binaryPGLMM = R2_resid.glm(mod, mod.r, sigma2_d),
+      lme = 1 - lme_resid_var(mod) / lme_resid_var(mod.r),
       lmerMod = R2_resid.lmerMod(mod, mod.r),
       phylolm = R2_resid.phylolm(mod, mod.r, phy),
       gls = R2_resid.gls.phylo(mod, mod.r),
@@ -177,6 +185,7 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
     out[3] <- switch(type,
       lm = , glm = R2_pred.lm(mod, mod.r),
       glmerMod = R2_pred.glmerMod(mod, mod.r),
+      lme = 1 - lme_error_var(mod) / lme_error_var(mod.r),
       lmerMod = R2_pred.lmerMod(mod, mod.r),
       phylolm = R2_pred.phylolm(mod, mod.r, phy),
       gls = R2_pred.gls(mod, mod.r),

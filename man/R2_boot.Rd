@@ -17,7 +17,7 @@ R2_boot(
 }
 \arguments{
 \item{mod}{A fitted \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
-\code{phylolm}, \code{phyloglm}, \code{gls}, \code{binaryPGLMM},
+\code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme}, \code{binaryPGLMM},
 \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.}
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
@@ -70,6 +70,8 @@ This is a parametric bootstrap conditional on the fitted design.
   Other GLMs need a family simulator. For \code{lmer} and \code{glmer},
   use unconditional simulations and \code{lme4::refit}.
 
+  For \code{nlme::lme} simulate new random coefficients at each level
+  and within-group errors with the fitted variance and correlation.
   For \code{phylolm} and \code{gls}, Gaussian draws use the fitted
   covariance. Logistic \code{phyloglm} uses \code{phylolm::rbinTrait}.
   For \code{binaryPGLMM} each draw includes a new phylogenetic effect.

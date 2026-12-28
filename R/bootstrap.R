@@ -36,6 +36,8 @@
 #'   Other GLMs need a family simulator. For \code{lmer} and \code{glmer},
 #'   use unconditional simulations and \code{lme4::refit}.
 #'
+#'   For \code{nlme::lme} simulate new random coefficients at each level
+#'   and within-group errors with the fitted variance and correlation.
 #'   For \code{phylolm} and \code{gls}, Gaussian draws use the fitted
 #'   covariance. Logistic \code{phyloglm} uses \code{phylolm::rbinTrait}.
 #'   For \code{binaryPGLMM} each draw includes a new phylogenetic effect.

@@ -4,7 +4,7 @@
 #' 
 
 #' @param mod A model fitted with \code{lm}, \code{glm}, \code{lmer},
-#'   \code{glmer}, \code{phylolm}, phylogenetic \code{gls},
+#'   \code{glmer}, \code{lme}, \code{phylolm}, phylogenetic \code{gls},
 #'   \code{pglmm}, \code{pglmm_compare} or \code{rr2::binaryPGLMM}.
 #'   GLMs and \code{glmer} models can use the binomial, Poisson or Gamma
 #'   family. Negative binomial GLMs fitted with \code{MASS::glm.nb} are supported.
@@ -20,7 +20,10 @@
 #' \strong{Gaussian mixed models.} For \code{lmer} and community
 #' \code{pglmm} models, \eqn{S} is the residual variance. For a reduced
 #' \code{lm} it is the residual sum of squares divided by the sample size.
-#' Use maximum likelihood when the fixed effects differ.
+#' For \code{nlme::lme}, use the mean of the fitted within-group
+#' variances across observations, including the variance function.
+#' For an independent weighted \code{lm} baseline, multiply its ML scale
+#' estimate by the mean inverse weight. Use ML when fixed effects differ.
 #'
 #' \strong{Phylogenetic regression.} For \code{phylolm} and phylogenetic
 #' \code{gls}, scale the variance by the total branch length of the

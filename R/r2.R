@@ -54,7 +54,7 @@
 #' posterior summaries. They do not give posterior intervals for R2.
 #'
 #' @param mod A fitted \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmerMod}, \code{glmerMod},
-#'   \code{phylolm}, \code{phyloglm}, \code{gls}, \code{binaryPGLMM},
+#'   \code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme}, \code{binaryPGLMM},
 #'   \code{pglmm}, \code{pglmm_compare} or \code{communityPGLMM} model.
 #' @param mod.r Optional reduced model fitted to the same response and observations.
 #'   Use the same family, link, prior weights and numbers of trials. The

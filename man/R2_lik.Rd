@@ -8,7 +8,7 @@ R2_lik(mod = NULL, mod.r = NULL)
 }
 \arguments{
 \item{mod}{A model fitted with \code{lm}, \code{glm}, \code{MASS::glm.nb}, \code{lmer},
-\code{glmer}, \code{phylolm}, \code{phyloglm}, \code{gls},
+\code{glmer}, \code{phylolm}, \code{phyloglm}, \code{gls}, \code{lme},
 \code{pglmm} or \code{pglmm_compare}.}
 
 \item{mod.r}{Optional reduced model fitted to the same response and observations.
@@ -41,7 +41,7 @@ trials can give identical fitted probabilities but different likelihoods.
 Ordinary two-column counts and proportions weighted by the trial counts
 are interchangeable when there are no additional weights.
 
-Use \code{method = "ML"} for \code{gls} and \code{REML = FALSE}
+Use \code{method = "ML"} for \code{gls} and \code{lme}, and \code{REML = FALSE}
 for \code{phylolm} and \code{lmer}. Restricted \code{lmer} fits are
 refitted by maximum likelihood for this measure only. A quasi-likelihood
 GLM or \code{phyloglm(method = "poisson_GEE")} has no likelihood R2.
