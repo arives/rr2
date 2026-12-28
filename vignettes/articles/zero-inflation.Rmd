@@ -43,8 +43,15 @@ Use `~ 0` if the question concerns removing zero inflation altogether.
 ```{r compare}
 R2_diagnostics(full, no_count)$resid_status
 baselines <- list(count = no_count, zero = no_zero, both = neither)
-R2_compare(full, baselines, resid = FALSE)
+scores <- R2_compare(full, baselines, resid = FALSE)
 ```
+
+```{r scores, echo=FALSE}
+knitr::kable(scores, digits = 4, format.args = list(nsmall = 4, scientific = FALSE))
+```
+
+Each row compares `full` with the named baseline. The `NA` entries
+in `R2_resid` reflect the `resid = FALSE` setting.
 
 The **count** row removes mining status only from the conditional mean,
 the **zero** row removes it only from the zero-inflation model, and

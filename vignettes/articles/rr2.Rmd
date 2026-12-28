@@ -25,12 +25,18 @@ no_subject <- lm(Reaction ~ Days, d)
 
 baselines <- list(total = NULL, days = no_days, subject = no_subject)
 est <- R2_compare(full, baselines)
-est
 ```
 
-Read across each row. The **total** row compares the full fit with a
-common intercept. The **days** row retains the participant intercepts.
-The **subject** row drops those intercepts while keeping the time trend.
+```{r scores, echo=FALSE}
+knitr::kable(est, digits = 4, format.args = list(nsmall = 4, scientific = FALSE))
+```
+
+`R2_compare()` returns one row per named baseline, in list order.
+Read each row as a separate call to `R2()` with the same full model.
+The **total** row compares the full fit with a common intercept. The
+**days** row gives `R2(full, no_days)`, the contribution of days given
+participant intercepts. The **subject** row gives `R2(full, no_subject)`,
+the contribution of those intercepts given the time trend.
 
 ```{r contrasts, echo=FALSE, fig.width=7, fig.height=3.5, fig.alt="Three groups of dots compare likelihood, residual and prediction R-squared. For all measures, the total exceeds each partial value."}
 vals <- as.matrix(est[-1])
@@ -61,7 +67,12 @@ intercepts alone. You can verify that comparison directly.
 ```
 
 Each partial measure uses its own denominator. Adding the days and
-subject rows therefore does not recover the total. The prediction column
+subject rows therefore does not recover the total. A negative prediction
+R² means that the full model has greater prediction-error variance than
+that row's baseline. See the [community example](community.html) for a
+case where the prediction method changes the sign.
+
+The prediction column
 uses estimates for the participants in the data. To assess performance
 for new participants, hold out entire participants when validating the model.
 
