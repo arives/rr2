@@ -78,6 +78,11 @@ This is a parametric bootstrap conditional on the fitted design.
   Keep the original data for \code{gls} and any objects referenced by
   the fitting calls available and unchanged.
 
+  For \code{glmmTMB} use \code{simulate} and refit the original
+  components on the fitted rows. Keep the original data available and
+  list predictors explicitly. For \code{MASS::glm.nb} each refit
+  estimates its own negative binomial shape.
+
   Formula-based frequentist phyr fits require stored calls and
   \code{simulate(mod, re.form = NA)} support. For binomial models,
   counts and proportions with trial weights can be used together.

@@ -27,6 +27,7 @@ paired_refits <- function(mod, mod.r, phy) {
 }
 
 response_generator <- function(m, phy) {
+  if (inherits(m, "glmmTMB")) return(tmb_generator(m))
   if (is_pglmm(m)) return(pglmm_generator(m))
   if (inherits(m, "lme")) return(lme_generator(m))
   if (inherits(m, "gls")) return(gls_generator(m))
@@ -79,6 +80,7 @@ response_generator <- function(m, phy) {
 }
 
 response_refitter <- function(m, phy) {
+  if (inherits(m, "glmmTMB")) return(tmb_refitter(m))
   if (is_pglmm(m)) return(pglmm_refitter(m))
   if (inherits(m, "lme")) return(lme_refitter(m))
   if (inherits(m, "gls")) return(gls_refitter(m))

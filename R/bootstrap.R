@@ -44,6 +44,11 @@
 #'   Keep the original data for \code{gls} and any objects referenced by
 #'   the fitting calls available and unchanged.
 #'
+#'   For \code{glmmTMB} use \code{simulate} and refit the original
+#'   components on the fitted rows. Keep the original data available and
+#'   list predictors explicitly. For \code{MASS::glm.nb} each refit
+#'   estimates its own negative binomial shape.
+#'
 #'   Formula-based frequentist phyr fits require stored calls and
 #'   \code{simulate(mod, re.form = NA)} support. For binomial models,
 #'   counts and proportions with trial weights can be used together.
@@ -132,6 +137,10 @@ R2_boot <- function(mod, mod.r = NULL, nsim = 999, level = 0.95, seed = NULL,
 
 check_refit <- function(m) {
   if (is.null(m)) return(invisible(NULL))
+  if (inherits(m, "glmmTMB") && (!isTRUE(m$fit$convergence == 0) || identical(m$sdr$pdHess, FALSE))) {
+    stop("glmmTMB refit did not converge or had a non-positive-definite Hessian.")
+  }
+  if (inherits(m, "negbin") && !is.null(m$th.warn)) stop("Negative binomial shape did not converge.")
   if (inherits(m, "glm") && !isTRUE(m$converged)) stop("GLM did not converge.")
   if (inherits(m, "merMod")) {
     conv <- m@optinfo$conv
