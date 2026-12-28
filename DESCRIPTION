@@ -1,16 +1,20 @@
 Package: rr2
 Type: Package
 Title: R2s for Regression Models
-Version: 1.1.1
+Version: 1.2.0
 Authors@R: c(
     person("Anthony", "Ives", , "arives@wisc.edu", c("aut", "cre")),
     person("Daijiang", "Li", , "daijianglee@gmail.com", role = "ctb"))
-Description: Three methods to calculate R2 for models with correlated errors, 
-    including Phylogenetic GLS, Phylogenetic Logistic Regression, Linear Mixed 
-    Models (LMMs), and Generalized Linear Mixed Models (GLMMs). See details in 
-    Ives (2019) <doi:10.1093/sysbio/syy060>.
+Description: Three methods to calculate total and partial R2 for models with
+    correlated errors, including Phylogenetic GLS, Phylogenetic Logistic
+    Regression, Linear Mixed Models (LMMs), Generalized Linear Mixed Models
+    (GLMMs) and community phylogenetic models. Supports fits from 'lme4',
+    'nlme', 'phylolm', 'phyr' and 'glmmTMB' as well as linear and generalized
+    linear models. Includes tables comparing several reduced models and
+    parametric bootstrap intervals. See details in Ives (2019)
+    <doi:10.1093/sysbio/syy060>.
 License: GPL-3
-Depends: R (>= 3.0), stats
+Depends: R (>= 3.6.0), stats
 Encoding: UTF-8
 Imports: 
     lme4,
@@ -25,8 +29,7 @@ Imports:
 Suggests: 
     testthat,
     lmerTest,
-    glmmTMB,
-    mvtnorm
+    glmmTMB
 URL: https://github.com/arives/rr2
 BugReports: https://github.com/arives/rr2/issues
 Config/roxygen2/version: 8.0.0

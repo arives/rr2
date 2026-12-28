@@ -9,7 +9,7 @@ test_that("glmmTMB paired bootstrap uses the same draw in both row orders", {
                glmmTMB::glmmTMB(Reaction ~ 1 + (1 | Subject), data = d[nrow(d):1, ]))
   expect_equal(b$draws[1, ], manual)
   d$Days[1] <- 3
-  expect_error(tmb_refitter(m)(d$Reaction), "design changed")
+  expect_error(response_refitter(m)(d$Reaction), "design changed")
   m$sdr$pdHess <- FALSE
   expect_error(check_refit(m), "Hessian")
   expect_match(R2_diagnostics(m)$lik_status, "Hessian")
@@ -37,7 +37,7 @@ test_that("glmmTMB bootstrap keeps offsets and zero inflation", {
   m <- glmmTMB::glmmTMB(counts ~ x + (1 | site), data = d, family = poisson(),
                          offset = o, ziformula = ~ 1)
   y <- simulate(m, seed = 18)[[1]]
-  f <- tmb_refitter(m)(y)
+  f <- response_refitter(m)(y)
   expect_equal(tmb_offset(f), d$o)
   expect_equal(tmb_zi(f), "constant")
   expect_equal(comparison_data(f)$y, as.numeric(y))

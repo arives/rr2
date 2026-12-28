@@ -22,8 +22,9 @@ The default \code{"tip_rm"} predicts each residual from the remaining
 residuals. Use \code{"nearest_node"} for fitted values conditional on
 the estimated random effects, as for \code{lmer}.}
 
-\item{phy}{Phylogeny of class \code{phylo}, required for prediction and
-residual R2 of \code{phylolm} models.}
+\item{phy}{Phylogeny of class \code{phylo} used to fit \code{phylolm}
+models. Without it \code{R2()} skips their residual and prediction R2.
+A tree that does not reproduce the likelihood of a fit gives a warning.}
 }
 \value{
 A numeric prediction R2. A negative value means the full model
@@ -63,185 +64,17 @@ variance when present. Use independent validation to assess
 prediction for new sites or species.
 }
 \examples{
-library(ape)
-library(phylolm)
-library(lme4)
-library(nlme)
-library(phyr)
+# Partial R2 of temperature in a community model with species and sites
+set.seed(42)
+d <- expand.grid(sp = factor(1:12), site = factor(1:10))
+d$temp <- rnorm(10)[d$site]
+d$y <- 0.8 * d$temp + rnorm(12)[d$sp] + rnorm(10)[d$site] + rnorm(nrow(d))
+full <- phyr::pglmm(y ~ temp + (1 | sp) + (1 | site), data = d, REML = FALSE)
+reduced <- phyr::pglmm(y ~ 1 + (1 | sp) + (1 | site), data = d, REML = FALSE)
+R2_pred(full, reduced)
 
-set.seed(12345)
-p1 <- 10
-nsample <- 10
-n <- p1 * nsample
-
-d <- data.frame(x1 = 0, x2 = 0, u1 = rep(1:p1, each = nsample),
-                u2 = rep(1:p1, times = nsample))
-d$u1 <- as.factor(d$u1)
-d$u2 <- as.factor(d$u2)
-
-b1 <- 1
-b2 <- -1
-sd1 <- 1.5
-
-d$x1 <- rnorm(n = n)
-d$x2 <- rnorm(n = n)
-d$y.lmm <- b1 * d$x1 + b2 * d$x2 + 
-  rep(rnorm(n = p1, sd = sd1), each = nsample) +
-  rep(rnorm(n = p1, sd = sd1), times = nsample) + 
-  rnorm(n = n)
-
-prob <- inv.logit(b1 * d$x1 + rep(rnorm(n = p1, sd = sd1), each = nsample))
-d$y.glmm <- rbinom(n = n, size = 1, prob = prob)
-
-# LMM with two fixed and two random effects ----
-z.f <- lmer(y.lmm ~ x1 + x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
-z.x <- lmer(y.lmm ~ x1 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
-z.v <- lmer(y.lmm ~ 1 + (1 | u2), data = d, REML = FALSE)
-z.0 <- lm(y.lmm ~ 1, data = d)
-
-R2_pred(z.f, z.x)
-R2_pred(z.f, z.v)
-R2_pred(z.f)
-
-# GLMM with one fixed and one random effect ----
-z.f <- glmer(y.glmm ~ x1 + (1 | u1), data = d, family = 'binomial')
-z.x <- glmer(y.glmm ~ 1 + (1 | u1), data = d, family = 'binomial')
-z.v <- glm(y.glmm ~ x1, data = d, family = 'binomial')
-
-R2_pred(z.f, z.x)
-R2_pred(z.f, z.v)
-R2_pred(z.f)
-
-# PGLS with a single fixed effect ----
-n <- 100
-d <- data.frame(x = array(0, dim = n), y = 0)
-
-b1 <- 1.5
-signal <- 0.7
-
-phy <- compute.brlen(rtree(n = n), method = 'Grafen', power = 1)
-phy.x <- compute.brlen(phy, method = 'Grafen', power = .0001)
-
-# Generate random data
-x <- rTraitCont(phy.x, model = 'BM', sigma = 1)
-e <- signal ^ 0.5 * rTraitCont(phy, model = 'BM', sigma = 1) +
-  (1 - signal) ^ 0.5 * rnorm(n = n)
-d$x <- x[match(names(e), names(x))]
-d$y <- b1 * x + e
-rownames(d) <- phy$tip.label
-d$sp <- phy$tip.label
-
-z.x <- gls(y ~ 1, data = d, correlation = corPagel(1, phy, form = ~sp), method = "ML")
-z.f <- gls(y ~ x, data = d, correlation = corPagel(1, phy, form = ~sp), method = "ML")
-z.v <- lm(y ~ x, data = d)
-
-R2_pred(z.f, z.x)
-R2_pred(z.f, z.v)
-R2_pred(z.f)
-
-# PGLMM with one fixed effect ----
-n <- 100
-b1 <- 1.5
-signal <- 2
-
-phy <- compute.brlen(rtree(n = n), method = 'Grafen', power = 1)
-phy.x <- compute.brlen(phy, method = 'Grafen', power = .0001)
-
-# Generate random data
-x <- rnorm(n)
-d <- data.frame(x = x, y = 0)
-
-e <- signal * rTraitCont(phy, model = 'BM', sigma = 1)
-e <- e[match(phy$tip.label, names(e))]
-
-d$y <- rbinom(n = n, size = 1, prob = inv.logit(b1 * d$x + e))
-rownames(d) <- phy$tip.label
-
-z.f <- pglmm_compare(y ~ x, data = d, family = "binomial", phy = phy)
-z.x <- pglmm_compare(y ~ 1, data = d, family = "binomial", phy = phy)
-z.v <- glm(y ~ x, data = d, family = "binomial")
-
-R2_pred(z.f, z.x)
-R2_pred(z.f, z.v)
-R2_pred(z.f)
-
-#' #################
-# A community example of pglmm {phyr} contrasting R2_pred when bayes = TRUE and bayes = F
-
-library(mvtnorm)
-nspp <- 6
-nsite <- 4
-
-# Simulate a phylogeny that has a lot of phylogenetic signal (power = 1.3)
-phy <- compute.brlen(rtree(n = nspp), method = "Grafen", power = 1.3)
-
-# Simulate species means
-sd.sp <- 1
-mean.sp <- rTraitCont(phy, model = "BM", sigma=sd.sp^2)
-
-# Replicate values of mean.sp over sites
-Y.sp <- rep(mean.sp, times=nsite)
-
-# Simulate site means
-sd.site <- 1
-mean.site <- rnorm(nsite, sd=sd.site)
-
-# Replicate values of mean.site over sp
-Y.site <- rep(mean.site, each=nspp)
-
-# Compute a covariance matrix for phylogenetic attraction
-sd.attract <- 1
-Vphy <- vcv(phy)
-
-# Standardize the phylogenetic covariance matrix to have determinant = 1.
-# (For an explanation of this standardization, see subsection 4.3.1 in Ives (2018))
-Vphy <- Vphy/(det(Vphy)^(1/nspp))
-
-# Construct the overall covariance matrix for phylogenetic attraction.
-# (For an explanation of Kronecker products, see subsection 4.3.1 in the book)
-V <- kronecker(diag(nrow = nsite, ncol = nsite), Vphy)
-Y.attract <- array(t(rmvnorm(n = 1, sigma = sd.attract^2*V)))
-
-# Simulate residual errors
-sd.e <- 1
-Y.e <- rnorm(nspp*nsite, sd = sd.e)
-
-# Construct the dataset
-d <- data.frame(sp = rep(phy$tip.label, times = nsite), site = rep(1:nsite, each = nspp))
-
-# Simulate abundance data
-d$Y <- Y.sp + Y.site + Y.attract + Y.e
-
-# Full and reduced models
-z.f <- pglmm(Y ~ 1 + (1|sp__) + (1|site) + (1|sp__@site),
-        data = d, cov_ranef = list(sp = phy), REML = FALSE)
-z.nested <- pglmm(Y ~ 1 + (1|sp__) + (1|site),
-        data = d, cov_ranef = list(sp = phy), REML = FALSE)
-z.sp <- pglmm(Y ~ 1 + (1|sp) + (1|site),
-        data = d, cov_ranef = list(sp = phy), REML = FALSE)
-
-R2_pred(z.f, z.nested)
-R2_pred(z.nested, z.sp)
-R2_pred(z.f)
-
-# vector - matrix
-# These are generally larger when gaussian.pred = "nearest_node"
-R2_pred(z.f, z.nested, gaussian.pred = "nearest_node")
-R2_pred(z.nested, z.sp, gaussian.pred = "nearest_node")
-R2_pred(z.f, gaussian.pred = "nearest_node")
-
-# # When bayes = TRUE, gaussian.pred does not work.
-# # Commented out because INLA is not on CRAN
-# z.f.bayes <- pglmm(Y ~ 1 + (1|sp__) + (1|site) + (1|sp__@site),
-#                data = d, cov_ranef = list(sp = phy), bayes = TRUE)
-# z.nested.bayes <- pglmm(Y ~ 1 + (1|sp__) + (1|site),
-#                data = d, cov_ranef = list(sp = phy), bayes = TRUE)
-# z.sp.bayes <- pglmm(Y ~ 1 + (1|sp) + (1|site),
-#                data = d, cov_ranef = list(sp = phy), bayes = TRUE)
-# 
-# R2_pred(z.f.bayes, z.nested.bayes)
-# R2_pred(z.nested.bayes, z.sp.bayes)
-# R2_pred(z.f.bayes)
+# Use the fitted values conditional on the random effects, as for lmer
+R2_pred(full, reduced, gaussian.pred = "nearest_node")
 }
 \references{
 Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028

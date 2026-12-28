@@ -1,4 +1,3 @@
-^CRAN-RELEASE$
 ^cran-comments\.md$
 ^LICENSE\.md$
 ^.*\.Rproj$
@@ -12,3 +11,6 @@
 ^pkgdown$
 ^docs$
 ^vignettes/articles$
+^\.github$
+^misc$
+\.DS_Store$

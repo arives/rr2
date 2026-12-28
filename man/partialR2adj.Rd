@@ -2,7 +2,7 @@
 % Please edit documentation in R/utils.R
 \name{partialR2adj}
 \alias{partialR2adj}
-\title{Adjusted partial R2}
+\title{Adjusted partial R2 of a linear regression}
 \usage{
 partialR2adj(
   mod,
@@ -12,17 +12,23 @@ partialR2adj(
 )
 }
 \arguments{
-\item{mod}{A linear regression model.}
+\item{mod}{A linear regression fitted by \code{lm}.}
 
-\item{df.f}{Residual degrees of freedom of \code{mod}.}
+\item{df.f}{Residual degrees of freedom of \code{mod}. For convenience
+the reduced model can be given here, as in \code{partialR2adj(mod, mod.r)}.}
 
-\item{mod.r}{A reduced model based on \code{mod}.}
+\item{mod.r}{A reduced \code{lm} fit to the same observations.}
 
-\item{df.r}{Residual degrees of freedom of reduced \code{mod.r}.}
+\item{df.r}{Residual degrees of freedom of \code{mod.r}.}
 }
 \value{
 A list with R2 and adjusted R2. The adjusted value can be negative.
 }
 \description{
-Get adjusted partial R2 by comparing a model and its reduced model.
+Partial R2 from \code{\link{partialR2}} with an adjustment for the
+residual degrees of freedom of both fits.
+}
+\examples{
+m <- lm(mpg ~ wt + hp, data = mtcars)
+partialR2adj(m, update(m, . ~ wt))
 }

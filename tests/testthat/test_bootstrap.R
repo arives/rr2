@@ -135,3 +135,12 @@ test_that("a non-finite prediction estimate preserves other measures in that dra
   expect_true(is.na(b$draws[1, "R2_pred"]))
   expect_match(b$failures[1], "R2_pred")
 })
+
+test_that("the expected ML refit of a REML lmer fit is not recorded for each draw", {
+  m <- lme4::lmer(Reaction ~ Days + (1 | Subject), lme4::sleepstudy)
+  w <- testthat::capture_warnings(b <- R2_boot(m, nsim = 3, seed = 2))
+  expect_length(w, 1)
+  expect_match(w, "mod updated")
+  expect_true(all(is.na(b$warnings)))
+  expect_equal(b$intervals$used, rep(3, 3))
+})

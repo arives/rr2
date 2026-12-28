@@ -18,8 +18,9 @@ fits may differ. An \code{lme} full model can be compared with
 \code{lme}, \code{gls} or \code{lm}. Use a \code{gls} baseline to
 drop the random effects while retaining residual correlation.}
 
-\item{phy}{Phylogeny of class \code{phylo}, required for prediction and
-residual R2 of \code{phylolm} models.}
+\item{phy}{Phylogeny of class \code{phylo} used to fit \code{phylolm}
+models. Without it \code{R2()} skips their residual and prediction R2.
+A tree that does not reproduce the likelihood of a fit gives a warning.}
 }
 \value{
 A one-row data frame. The sample size \code{n} counts fitted

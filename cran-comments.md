@@ -1,9 +1,10 @@
+<!-- Draft. Update the environments and results before submitting. -->
+
 ## Test environments
-* local OS X install, R 4.2.1
-* ubuntu 20.04 (on travis-ci), R 4.2.1
-* win-builder (devel and release)
+* local macOS, R 4.6.0
+* GitHub Actions: Linux (release, devel), macOS and Windows (release)
+* win-builder: to run before submission
 
 ## R CMD check results
 
-0 errors | 0 warnings | 0 note
-
+To be completed for the release version.

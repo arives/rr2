@@ -107,3 +107,59 @@ test_that("OU residual scaling counts a random root once and uses diffusion unit
   expect_equal(R2_resid(m, r, phy = phy),
                1 - variance * length.total / (r$sigma2 * sum(phy$edge.length)))
 })
+
+test_that("R2 without the tree keeps likelihood R2 and skips the other measures", {
+  ex <- tree_example()
+  m <- phylolm::phylolm(y ~ x, ex$data, ex$phy)
+  expect_message(x <- R2(m), "phy")
+  expect_equal(x, c(R2_lik = R2_lik(m)))
+  expect_error(R2_resid(m), "phy")
+  expect_error(R2_pred(m), "phy")
+  expect_message(tab <- R2_compare(m, list(total = NULL)), "phy")
+  expect_equal(is.na(unlist(tab[2:4])), c(R2_lik = FALSE, R2_resid = TRUE, R2_pred = TRUE))
+})
+
+test_that("a tree that was not used for the fit gives a warning", {
+  ex <- tree_example()
+  phy <- ex$phy
+  wrong <- phy
+  wrong$tip.label <- rev(wrong$tip.label)
+  scaled <- phy
+  scaled$edge.length <- 2 * phy$edge.length
+  models <- c("BM", "OUrandomRoot", "OUfixedRoot", "lambda", "kappa", "delta", "EB")
+  for (reml in c(FALSE, TRUE)) for (error in c(FALSE, TRUE)) for (model in models) {
+    # Pagel's lambda and measurement error are not distinguishable.
+    if (error && model == "lambda") next
+    m <- suppressWarnings(phylolm::phylolm(y ~ x, ex$data, phy, model = model,
+                                           measurement_error = error, REML = reml))
+    info <- paste(model, "error", error, "REML", reml)
+    expect_no_warning(check_fitted_tree(m, phy), message = "log-likelihood")
+    expect_warning(check_fitted_tree(m, wrong), "log-likelihood", info = info)
+  }
+  m <- phylolm::phylolm(y ~ x, ex$data, phy)
+  expect_warning(R2_resid(m, phy = scaled), "log-likelihood")
+  expect_warning(R2_pred(m, phylolm::phylolm(y ~ 1, ex$data, wrong), phy = phy), "log-likelihood")
+  expect_no_warning(R2_lik(m, phylolm::phylolm(y ~ 1, ex$data, wrong)))
+  # Extra tips and a different storage order do not matter.
+  small <- ape::drop.tip(phy, 1:3)
+  m <- phylolm::phylolm(y ~ x, ex$data[small$tip.label, ], small)
+  expect_no_warning(R2(m, phy = ape::reorder.phylo(phy, "postorder")))
+})
+
+test_that("trend models use the fitted trend and Brownian covariance", {
+  ex <- tree_example()
+  phy <- ex$phy
+  d <- ex$data
+  m <- tryCatch(phylolm::phylolm(y ~ x, d, phy, model = "trend"), error = identity)
+  # phylolm 2.6.5 and 2.7.0 stop with "object 'param' not found".
+  skip_if(inherits(m, "error"), "phylolm cannot fit trend models")
+  V <- ape::vcv(phy)
+  d <- d[phy$tip.label, ]
+  X <- cbind(1, d$x, diag(V))
+  r <- drop(d$y - X %*% solve(t(X) %*% solve(V, X), t(X) %*% solve(V, d$y)))
+  expect_no_warning(z <- R2(m, phy = phy))
+  expect_equal(z[["R2_pred"]], 1 - var(tip_errors(V, r)) / var(d$y))
+  s2 <- drop(r %*% solve(V, r)) / nrow(d)
+  expect_equal(z[["R2_resid"]], 1 - s2 * sum(phy$edge.length) / sum((d$y - mean(d$y))^2))
+  expect_equal(unname(coef(response_refitter(m, phy)(m$y))), unname(coef(m)))
+})

@@ -75,7 +75,10 @@ This is a parametric bootstrap conditional on the fitted design.
   supply \code{bootstrap} to preserve the original grouping.
   Gaussian simulations use the fitted residual standard deviation.
   Other GLMs need a family simulator. For \code{lmer} and \code{glmer},
-  use unconditional simulations and \code{lme4::refit}.
+  use unconditional simulations and \code{lme4::refit}. The shape of a
+  \code{glmer.nb} fit stays fixed, but its automatic baseline estimates
+  its own shape. The ML refits of REML \code{lmer} fits
+  for likelihood R2 are expected and not listed in \code{warnings}.
 
   For \code{nlme::lme} simulate new random coefficients at each level
   and within-group errors with the fitted variance and correlation.

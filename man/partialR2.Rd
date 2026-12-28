@@ -2,18 +2,27 @@
 % Please edit documentation in R/utils.R
 \name{partialR2}
 \alias{partialR2}
-\title{Partial R2}
+\title{Partial R2 of a linear regression}
 \usage{
 partialR2(mod, mod.r)
 }
 \arguments{
-\item{mod}{A linear regression model.}
+\item{mod}{A linear regression fitted by \code{lm}.}
 
-\item{mod.r}{A reduced model based on \code{mod}.}
+\item{mod.r}{A reduced \code{lm} fit to the same observations.}
 }
 \value{
 Partial R2. It can be negative if the reduced fit has a smaller residual sum of squares.
 }
 \description{
-Get partial R2 by comparing a model and its reduced model.
+Compare the residual sums of squares of a linear regression and its
+reduced model. Both must be fitted by \code{lm}. For other models see
+\code{\link{R2}}.
+}
+\examples{
+m <- lm(mpg ~ wt + hp, data = mtcars)
+partialR2(m, update(m, . ~ wt))
+}
+\seealso{
+\code{\link{partialR2adj}}, \code{\link{R2_resid}}
 }

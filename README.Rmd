@@ -47,7 +47,7 @@ reduced model. The values can be negative and need not add up to the total.
 
 Use a single function such as `R2_pred(full, reduced)`, or select measures
 with `R2(full, reduced, lik = FALSE)`. For `phylolm`, supply the phylogeny
-as `phy` for residual and prediction R².
+as `phy` for residual and prediction R². Without it `R2()` skips them.
 
 For discrete responses, `R2_lik()` applies the Nagelkerke correction
 using the reduced log-likelihood. Continuous responses use the ordinary
@@ -64,7 +64,7 @@ the available estimates.
 | --- | --- | --- | --- |
 | `stats::lm()` | Yes | Yes | Yes |
 | `stats::glm()` or `lme4::glmer()`, binomial, Poisson or Gamma | Yes | Yes | Yes |
-| Other likelihood-based `glm()` or `glmer()` fits | Yes | No | Yes |
+| Other likelihood-based `glm()` or `glmer()` fits, including `glmer.nb()` | Yes | No | Yes |
 | Quasi-likelihood `glm()` | No | No | Yes |
 | `MASS::glm.nb()` | Yes | Yes | Yes |
 | `lme4::lmer()` or `lmerTest::lmer()` | ML refit | Yes | Yes |
@@ -333,6 +333,7 @@ z.x.lm <- lm(y_re_intercept ~ x1, data = d)
 z.0.lm <- lm(y_re_intercept ~ 1, data = d)
 
 R2(mod = z.f.lm, mod.r = z.x.lm)
+# partialR2() and partialR2adj() are for lm() only
 partialR2(mod = z.f.lm, mod.r = z.x.lm)
 partialR2adj(mod = z.f.lm, mod.r = z.x.lm)
 ```
@@ -454,5 +455,9 @@ Please cite these papers when using rr2.
 
 Contributions are welcome. You can either provide comments and feedback by filing an issue on Github [here](https://github.com/arives/rr2/issues) or making pull requests. It may be easier if you first open
 an issue outlining what you will do in the pull request.
+
+The code for each family of models is in one file, `R/methods-<family>.R`.
+The comments at the top of `R/generics.R` explain how to support a new class,
+and `tests/README.md` how to test it.
 
 Questions about the package can also be posted as issues on Github.

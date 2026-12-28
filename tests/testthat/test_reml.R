@@ -103,8 +103,8 @@ test_that("bootstrap refits preserve the fitted method when the call used a vari
   g <- nlme::gls(Reaction ~ Days, d, method = method)
   l <- nlme::lme(Reaction ~ Days, d, random = ~ 1 | Subject, method = method)
   method <- "REML"
-  expect_equal(gls_refitter(g)(d$Reaction)$method, "ML")
-  expect_equal(lme_refitter(l)(d$Reaction)$method, "ML")
+  expect_equal(response_refitter(g)(d$Reaction)$method, "ML")
+  expect_equal(response_refitter(l)(d$Reaction)$method, "ML")
   expect_true(all(is.finite(R2_boot(g, nsim = 2, seed = 6, resid = FALSE)$draws)))
 })
 
@@ -114,12 +114,12 @@ test_that("bootstrap preserves REML flags from phyr and glmmTMB fits", {
     restricted <- FALSE
     m <- phyr::pglmm(Reaction ~ Days + (1 | Subject), d, REML = restricted)
     restricted <- TRUE
-    expect_false(is_reml_fit(pglmm_refitter(m)(d$Reaction)))
+    expect_false(is_reml_fit(response_refitter(m)(d$Reaction)))
   }
   if (requireNamespace("glmmTMB", quietly = TRUE)) {
     restricted <- TRUE
     m <- glmmTMB::glmmTMB(Reaction ~ Days + (1 | Subject), data = d, REML = restricted)
     restricted <- FALSE
-    expect_true(is_reml_fit(tmb_refitter(m)(d$Reaction)))
+    expect_true(is_reml_fit(response_refitter(m)(d$Reaction)))
   }
 })

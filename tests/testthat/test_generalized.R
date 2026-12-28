@@ -101,3 +101,69 @@ test_that("Gamma residual R2 uses the fitted derivative and random effects", {
   v <- var(predict(g, re.form = NA)) + lme4::VarCorr(g)$Subject[1, 1]
   expect_equal(R2_resid(g), v / (v + var(resid(g, type = "working"))))
 })
+
+test_that("factor responses with several levels match the 0/1 coding used by glm", {
+  set.seed(31)
+  d <- data.frame(x = rnorm(200), g = factor(rep(1:20, 10)))
+  d$b <- rbinom(200, 1, plogis(d$x + rnorm(20)[d$g]))
+  d$f <- factor(ifelse(d$b == 0, "a", sample(c("b", "c"), 200, TRUE)))
+  m <- glm(f ~ x, data = d, family = binomial())
+  b <- glm(b ~ x, data = d, family = binomial())
+  expect_equal(R2(m), R2(b))
+  expect_equal(R2(m, b), c(R2_lik = 0, R2_resid = 0, R2_pred = 0))
+  m <- lme4::glmer(f ~ x + (1 | g), data = d, family = binomial())
+  b <- lme4::glmer(b ~ x + (1 | g), data = d, family = binomial())
+  expect_equal(R2(m), R2(b), tolerance = 1e-6)
+  y <- response_generator(m)()
+  expect_setequal(y, 0:1)
+})
+
+test_that("alternative binomial scales are rejected for every other family", {
+  expect_error(R2_resid(glm(gear ~ wt, data = mtcars, family = poisson()), sigma2_d = "NS"), "s2w")
+  expect_error(R2_resid(glm(mpg ~ wt, data = mtcars, family = Gamma("log")), sigma2_d = "rNS"), "s2w")
+})
+
+test_that("glmer.nb fits with their own theta can be compared", {
+  set.seed(3)
+  d <- data.frame(x = rnorm(200), g = factor(rep(1:20, 10)))
+  d$y <- rnbinom(200, mu = exp(0.8 * d$x + rnorm(20, sd = 0.5)[d$g]), size = 1.5)
+  m <- lme4::glmer.nb(y ~ x + (1 | g), data = d)
+  r <- lme4::glmer.nb(y ~ 1 + (1 | g), data = d)
+  g <- MASS::glm.nb(y ~ x, data = d)
+  expect_false(family(m)$family == family(r)$family)
+  # Discrete correction of Nagelkerke with the two fitted likelihoods.
+  target <- function(r) {
+    -expm1(-2 * as.numeric(logLik(m) - logLik(r)) / 200) / -expm1(2 * as.numeric(logLik(r)) / 200)
+  }
+  for (reduced in list(r, g)) {
+    expect_equal(R2_lik(m, reduced), target(reduced))
+    v <- function(f) var(d$y - as.vector(fitted(f)))
+    expect_equal(R2_pred(m, reduced), 1 - v(m) / v(reduced))
+  }
+  p <- lme4::glmer(y ~ 1 + (1 | g), data = d, family = poisson())
+  expect_error(R2(m, p), "family and link")
+  # A theta fixed by the user is part of the family, not an estimate.
+  f <- function(theta) glm(y ~ x, data = d, family = MASS::negative.binomial(theta))
+  expect_error(R2(f(1), f(2)), "family and link")
+})
+
+test_that("the automatic glmer.nb baseline estimates its own theta with a warning", {
+  set.seed(3)
+  d <- data.frame(x = rnorm(200), g = factor(rep(1:20, 10)), o = runif(200))
+  d$y <- rnbinom(200, mu = exp(d$o + 0.8 * d$x + rnorm(20, sd = 0.5)[d$g]), size = 1.5)
+  m <- lme4::glmer.nb(y ~ x + offset(o) + (1 | g), data = d)
+  r <- MASS::glm.nb(y ~ offset(o), data = d)
+  fixed <- glm(y ~ offset(o), data = d, family = family(m))
+  expect_warning(a <- R2_lik(m), "estimates its own theta")
+  expect_equal(a, R2_lik(m, r))
+  expect_lt(a, R2_lik(m, fixed))
+  expect_warning(expect_message(b <- R2(m), "R2_resid"), "estimates its own theta")
+  expect_equal(b[["R2_pred"]], R2_pred(m, r))
+  expect_no_warning(R2_lik(m, r))
+  expect_equal(R2_diagnostics(m)$reduced_model, "glm.nb")
+  w <- capture_warnings(z <- R2_boot(m, nsim = 2, seed = 8, resid = FALSE))
+  expect_equal(sum(grepl("own theta", w)), 1)
+  expect_false(any(grepl("own theta", z$warnings)))
+  p <- lme4::glmer(y ~ x + (1 | g), data = d, family = poisson())
+  expect_no_warning(R2_lik(p))
+})

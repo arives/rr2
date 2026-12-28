@@ -2,13 +2,19 @@
 % Please edit documentation in R/utils.R
 \name{inv.logit}
 \alias{inv.logit}
-\title{Invert logit function}
+\title{Inverse logit function}
 \usage{
 inv.logit(x)
 }
 \arguments{
 \item{x}{A numeric vector.}
 }
+\value{
+Probabilities, as from \code{\link[stats]{plogis}}.
+}
 \description{
-Convert numeric values between 0 and 1.
+Convert values on the logit scale to probabilities between 0 and 1.
+}
+\examples{
+inv.logit(c(-2, 0, 2))
 }

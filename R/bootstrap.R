@@ -38,7 +38,10 @@
 #'   supply \code{bootstrap} to preserve the original grouping.
 #'   Gaussian simulations use the fitted residual standard deviation.
 #'   Other GLMs need a family simulator. For \code{lmer} and \code{glmer},
-#'   use unconditional simulations and \code{lme4::refit}.
+#'   use unconditional simulations and \code{lme4::refit}. The shape of a
+#'   \code{glmer.nb} fit stays fixed, but its automatic baseline estimates
+#'   its own shape. The ML refits of REML \code{lmer} fits
+#'   for likelihood R2 are expected and not listed in \code{warnings}.
 #'
 #'   For \code{nlme::lme} simulate new random coefficients at each level
 #'   and within-group errors with the fitted variance and correlation.
@@ -110,7 +113,8 @@ R2_boot <- function(mod, mod.r = NULL, nsim = 999, level = 0.95, seed = NULL,
       ans <- R2(fits[[1]], fits[[2]], phy = phy, ...)
       ans[names(estimate)]
     }, warning = function(w) {
-      notes <<- c(notes, conditionMessage(w))
+      # The original comparison already reports these expected refits.
+      if (!inherits(w, c("rr2_ml_refit", "rr2_nb_baseline"))) notes <<- c(notes, conditionMessage(w))
       invokeRestart("muffleWarning")
     }, message = function(m) invokeRestart("muffleMessage")), error = identity)
     if (length(notes)) warnings[i] <- paste(unique(notes), collapse = "\n")
@@ -139,18 +143,28 @@ R2_boot <- function(mod, mod.r = NULL, nsim = 999, level = 0.95, seed = NULL,
        level = level, nsim = nsim)
 }
 
-check_refit <- function(m) {
-  if (is.null(m)) return(invisible(NULL))
-  if (inherits(m, "glmmTMB") && (!isTRUE(m$fit$convergence == 0) || identical(m$sdr$pdHess, FALSE))) {
-    stop("glmmTMB refit did not converge or had a non-positive-definite Hessian.")
+# The response passed between the simulator and both refitters is a vector
+# in full-model row order. Binomial responses are always proportions here.
+# See response_generator() and response_refitter() for each model class.
+fit_rows <- function(m) comparison_data(m)$rows
+
+paired_refits <- function(mod, mod.r, phy) {
+  # The default simulators combine group weights and trial counts. A
+  # refit to those pooled draws would change the original likelihood.
+  if (length(binomial_group_weights(mod)) || length(binomial_group_weights(mod.r))) {
+    stop("Supply bootstrap for repeated binomial groups with extra weights.")
   }
-  if (inherits(m, "negbin") && !is.null(m$th.warn)) stop("Negative binomial shape did not converge.")
-  if (inherits(m, "glm") && !isTRUE(m$converged)) stop("GLM did not converge.")
-  if (inherits(m, "merMod")) {
-    conv <- m@optinfo$conv
-    if (any(c(conv$opt, conv$lme4$code) != 0)) stop("Mixed model did not converge.")
+  generate <- response_generator(mod, phy)
+  full <- response_refitter(mod, phy)
+  if (is.null(mod.r)) return(function() list(full(generate()), NULL))
+  reduced <- response_refitter(mod.r, phy)
+  rows <- fit_rows(mod)
+  target <- fit_rows(mod.r)
+  if (is.null(rows) || is.null(target)) stop("Row names are required for paired refits.")
+  order <- match(target, rows)
+  if (anyNA(order)) stop("Cannot align observations for bootstrap refits.")
+  function() {
+    y <- generate()
+    list(full(y), reduced(y[order]))
   }
-  if (is_pglmm(m) && any(m$convcode != 0)) stop("pglmm did not converge.")
-  if (inherits(m, "phyloglm") && m$convergence != 0) stop("phyloglm did not converge.")
-  if (inherits(m, "binaryPGLMM") && m$convergeflag != "converged") stop("binaryPGLMM did not converge.")
 }

@@ -1,44 +1,6 @@
-# Extract the observed response and its replication weights. GLS variance
-# functions describe the covariance model, so they may differ between fits.
-comparison_data <- function(m) {
-  w <- NULL
-  if (inherits(m, "lme")) {
-    y <- lme_response(m)
-    rows <- rownames(m$fitted)
-  } else if (inherits(m, "gls")) {
-    y <- m$fitted + m$residuals
-    rows <- names(y)
-  } else if (inherits(m, c("phylolm", "phyloglm", "binaryPGLMM"))) {
-    y <- m$y
-    rows <- rownames(m$X)
-    if (is.null(rows)) rows <- names(y)
-  } else {
-    mf <- model.frame(m)
-    rows <- rownames(mf)
-    y <- model.response(mf)
-    w <- stats::model.weights(mf)
-    if (is.matrix(y) && ncol(y) == 2 && inherits(m, c("glm", "glmerMod", "glmmTMB"))) {
-      size <- rowSums(y)
-      w <- if (is.null(w)) size else size * w
-      y <- y[, 1] / size
-    }
-    if (is.factor(y)) y <- y != levels(y)[1]
-  }
-  if (is.null(w)) w <- rep(1, length(y))
-  keep <- w > 0
-  list(y = as.numeric(y)[keep], rows = rows[keep], w = as.numeric(w)[keep])
-}
+# Checks and calculations shared by all model classes ----
 
 check_comparison <- function(mod, mod.r) {
-  if (is.null(mod.r) || is_pglmm(mod)) return(invisible(NULL))
-  supported <- c("glmmTMB", "lm", "merMod", "gls", "lme", "phylolm", "phyloglm", "binaryPGLMM")
-  if (!inherits(mod, supported) || !inherits(mod.r, supported)) {
-    stop("Invalid model class for mod or mod.r.")
-  }
-  if (inherits(mod, c("phyloglm", "binaryPGLMM")) && inherits(mod.r, "glm") &&
-      (family(mod.r)$family != "binomial" || family(mod.r)$link != "logit")) {
-    stop("mod.r must use the binomial family with a logit link.")
-  }
   a <- comparison_data(mod)
   b <- comparison_data(mod.r)
   if (length(a$y) != length(b$y)) stop("mod and mod.r must use the same observations.")
@@ -76,42 +38,6 @@ binomial_group_weights <- function(m) {
   stats::setNames(as.numeric(w[idx]), rownames(mf)[idx])
 }
 
-# Use the fitted metadata, never re-evaluate the original call. Some
-# fitters accept and retain a numeric REML flag (isTRUE(1) is FALSE).
-is_reml_fit <- function(m) {
-  if (inherits(m, "lmerMod")) return(lme4::isREML(m))
-  if (inherits(m, c("gls", "lme"))) return(isTRUE(m$method == "REML"))
-  if (inherits(m, "glmmTMB")) {
-    flag <- m$modelInfo$REML
-  } else if (is_pglmm(m) || inherits(m, "phylolm")) {
-    flag <- m$REML
-  } else {
-    return(FALSE)
-  }
-  isTRUE(as.logical(flag))
-}
-
-likelihood_problem <- function(m) {
-  if (inherits(m, "glmmTMB")) return(tmb_lik_problem(m))
-  if (is_pglmm(m)) return(pglmm_lik_problem(m))
-  if (inherits(m, "lme") && is_reml_fit(m)) {
-    return("Refit lme models with method = 'ML' for R2_lik.")
-  }
-  if (inherits(m, "gls") && is_reml_fit(m)) {
-    return("Refit gls models with method = 'ML' for R2_lik.")
-  }
-  if (inherits(m, "phylolm") && is_reml_fit(m)) {
-    return("Refit phylolm models with REML = FALSE for R2_lik.")
-  }
-  if (inherits(m, "phyloglm") && identical(m$method, "poisson_GEE")) {
-    return("R2_lik is unavailable for phyloglm with method = 'poisson_GEE'.")
-  }
-  if (inherits(m, "glm") && grepl("^quasi", family(m)$family)) {
-    return("R2_lik is unavailable for quasi-likelihood models.")
-  }
-  NULL
-}
-
 # lmerTest has used both class names. Preserve the fitted lme4 slots
 # without assigning a new class to an S4 object.
 as_lmer <- function(m) {
@@ -121,48 +47,37 @@ as_lmer <- function(m) {
   m
 }
 
-validate_pair <- function(mod, mod.r) {
-  if (inherits(mod, "glmmTMB")) return(check_tmb_pair(mod, mod.r))
-  if (is_pglmm(mod)) {
-    if (!is.null(mod.r)) check_pglmm_pair(mod, mod.r)
-    return(invisible(NULL))
+# A missing reason means the measure is available. Keep the same names
+# and order as R2() so callers can select measures without positional tests.
+measure_problems <- function(mod, mod.r, phy = NULL) {
+  lik <- lik_problem(mod)
+  if (is.null(lik)) lik <- lik_problem(mod.r)
+  if (is.null(lik) && !is.null(mod.r) &&
+      !identical(binomial_group_weights(mod), binomial_group_weights(mod.r))) {
+    lik <- "R2_lik requires the same binomial grouping and group weights in both fits."
   }
-  mod <- as_lmer(mod)
-  mod.r <- as_lmer(mod.r)
-  allowed <- switch(class(mod)[1], lm = "lm", glm = "glm", negbin = "negbin",
-                    lmerMod = c("lmerMod", "lm"), glmerMod = c("glmerMod", "glm"),
-                    phylolm = c("phylolm", "lm"), gls = c("gls", "lm"), lme = c("lme", "gls", "lm"),
-                    phyloglm = c("phyloglm", "glm"), binaryPGLMM = c("binaryPGLMM", "glm"))
-  if (is.null(allowed)) stop("Unsupported model class for mod.")
-  if (is.null(mod.r)) return(invisible(NULL))
-  if (!class(mod.r)[1] %in% allowed) stop("mod.r must be class ", paste(allowed, collapse = " or "), ".")
-  if (inherits(mod, c("glm", "glmerMod")) &&
-      ((!inherits(mod, "negbin") && family(mod)$family != family(mod.r)$family) ||
-       family(mod)$link != family(mod.r)$link)) {
-    stop("mod and mod.r must have the same family and link.")
+  resid <- resid_problem(mod, mod.r, phy)
+  pred <- pred_problem(mod, mod.r, phy)
+  if (is.null(mod.r)) {
+    kind <- baseline_kind(mod)
+    if (is.null(lik) && kind %in% c("constant", "required")) {
+      lik <- "Supply mod.r for R2_lik of this pglmm model."
+    }
+    if (is.null(pred) && kind == "required") {
+      pred <- "Supply mod.r for R2_pred with a varying offset."
+    }
   }
-  check_comparison(mod, mod.r)
+  reason <- function(x) if (is.null(x)) NA_character_ else x
+  c(R2_lik = reason(lik), R2_resid = reason(resid), R2_pred = reason(pred))
 }
 
-# Construct the baseline once per comparison. A constant baseline for
-# extended phyr families and prediction-only comparisons needs no fit.
+# Construct the baseline once per comparison. NULL stands for a constant
+# baseline whose value is known without fitting a model.
 automatic_baseline <- function(mod, use) {
-  if (inherits(mod, "glmmTMB")) {
-    if (!use[1] && (!use[2] || tmb_family(mod) != "gaussian") && tmb_constant(mod)) return(NULL)
-    r <- tmb_null_model(mod)
-    if (use[1] && !is.null(tmb_lik_problem(r))) stop("Automatic glmmTMB baseline failed. Supply mod.r.")
-    return(r)
-  }
-  if (is_pglmm(mod)) {
-    if (!pglmm_has_null(mod) || (!any(use[1:2]) && pglmm_constant_baseline(mod))) return(NULL)
-    return(pglmm_null_model(mod))
-  }
-  if (inherits(mod, c("lm", "merMod"))) return(null_model(mod))
-  if (inherits(mod, "lme")) return(lm(lme_response(mod) ~ 1))
-  y <- if (inherits(mod, "gls")) mod$fitted + mod$residuals else mod$y
-  if (inherits(mod, c("gls", "phylolm"))) return(lm(y ~ 1))
-  if (any(y < 0 | y > 1)) y <- cbind(y, mod$size - y)
-  glm(y ~ 1, family = binomial())
+  if (baseline_kind(mod) %in% c("constant", "required") || baseline_implicit(mod, use)) return(NULL)
+  r <- null_model(mod)
+  if (use[1] && !is.null(lik_problem(r))) stop("Automatic baseline failed. Supply mod.r.")
+  r
 }
 
 # R2() reports unavailable measures and returns the rest. A request for
@@ -171,7 +86,7 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
                          gaussian.pred = "tip_rm", strict = FALSE) {
   mod <- as_lmer(mod)
   mod.r <- as_lmer(mod.r)
-  problems <- measure_problems(mod, mod.r)
+  problems <- measure_problems(mod, mod.r, phy)
   for (reason in unique(problems[requested & !is.na(problems)])) {
     if (strict) stop(reason)
     message(reason)
@@ -183,86 +98,80 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
   if (use[2] && sigma2_d == "delta" && !pglmm_extended_resid(mod)) {
     stop("The delta approximation is unavailable for this model.")
   }
+  if (any(use[2:3])) for (m in list(mod, mod.r)) check_fitted_tree(m, phy)
   if (is.null(mod.r)) mod.r <- automatic_baseline(mod, use)
-  type <- if (is_pglmm(mod)) "pglmm" else if (inherits(mod, "negbin")) "glm" else class(mod)[1]
-  if (use[1]) {
-    out[1] <- switch(type,
-      glmmTMB = likelihood_r2(model_loglik(mod), model_loglik(mod.r), length(comparison_data(mod)$y),
-                               tmb_family(mod) %in% tmb_counts),
-      lm = , lme = , gls = R2_lik.lm(mod, mod.r),
-      glm = , glmerMod = R2_lik.glm(mod, mod.r),
-      lmerMod = R2_lik.lmerMod(mod, mod.r),
-      phylolm = R2_lik.phylolm(mod, mod.r),
-      phyloglm = R2_lik.phyloglm(mod, mod.r),
-      pglmm = R2_lik.pglmm(mod, mod.r))
-  }
-  if (use[2]) {
-    out[2] <- switch(type,
-      glmmTMB = {
-        reduced <- if (is.null(mod.r)) 1 else tmb_resid_var(mod.r, sigma2_d)
-        1 - tmb_resid_var(mod, sigma2_d) / reduced
-      },
-      lm = R2_resid.lm(mod, mod.r),
-      glm = , glmerMod = , binaryPGLMM = R2_resid.glm(mod, mod.r, sigma2_d),
-      lme = 1 - lme_resid_var(mod) / lme_resid_var(mod.r),
-      lmerMod = R2_resid.lmerMod(mod, mod.r),
-      phylolm = R2_resid.phylolm(mod, mod.r, phy),
-      gls = R2_resid.gls.phylo(mod, mod.r),
-      pglmm = R2_resid.pglmm(mod, mod.r, sigma2_d))
-  }
-  if (use[3]) {
-    out[3] <- switch(type,
-      glmmTMB = {
-        reduced <- if (is.null(mod.r)) var(comparison_data(mod)$y) else tmb_error_var(mod.r)
-        1 - tmb_error_var(mod) / reduced
-      },
-      lm = , glm = R2_pred.lm(mod, mod.r),
-      glmerMod = R2_pred.glmerMod(mod, mod.r),
-      lme = 1 - lme_error_var(mod) / lme_error_var(mod.r),
-      lmerMod = R2_pred.lmerMod(mod, mod.r),
-      phylolm = R2_pred.phylolm(mod, mod.r, phy),
-      gls = R2_pred.gls(mod, mod.r),
-      binaryPGLMM = R2_pred.binaryPGLMM(mod, mod.r),
-      pglmm = R2_pred.pglmm(mod, mod.r, gaussian.pred))
-  }
+  if (use[1]) out[1] <- lik_r2(mod, mod.r)
+  if (use[2]) out[2] <- resid_r2(mod, mod.r, phy, sigma2_d)
+  if (use[3]) out[3] <- pred_r2(mod, mod.r, phy, gaussian.pred)
   out[use]
 }
 
-# Intercept-only fits on the observations actually used by lm, glm and
-# lme4. Use the weights in the model frame: for cbind(successes, failures)
-# glm itself multiplies these weights by the numbers of trials.
-null_model <- function(mod) {
-  mf <- model.frame(mod)
-  y <- model.response(mf)
-  w <- stats::model.weights(mf)
-  o <- stats::model.offset(mf)
-  if (inherits(mod, "negbin")) return(fit_nb(y ~ 1, w, o, mod))
-  if (inherits(mod, c("glm", "glmerMod"))) {
-    return(stats::glm(y ~ 1, weights = w, offset = o, family = family(mod)))
-  }
-  stats::lm(y ~ 1, weights = w, offset = o)
+# Likelihood R2 ----
+
+lik_r2 <- function(mod, mod.r) {
+  ll <- model_loglik(ml_fit(mod, "mod"), "mod")
+  ll.r <- model_loglik(ml_fit(mod.r, "mod.r"), "mod.r")
+  likelihood_r2(ll, ll.r, n_obs(mod), is_discrete(mod))
 }
 
-# glm.nb captures its link by substitution and takes offsets in the formula.
-# Fit a new shape for each baseline and each bootstrap sample.
-fit_nb <- function(f, w, o, mod) {
-  if (!is.null(o)) {
-    offset <- stats::offset
-    f <- stats::update.formula(f, . ~ . + offset(o))
-    env <- new.env(parent = environment(f))
-    env$o <- o
-    env$offset <- offset
-    environment(f) <- env
+likelihood_r2 <- function(ll, ll.r, n, discrete = FALSE) {
+  if (length(ll) != 1 || length(ll.r) != 1 || !is.finite(ll) || !is.finite(ll.r)) {
+    stop("Both models must have a finite log-likelihood.")
   }
-  args <- list(formula = f, link = family(mod)$link, control = mod$control)
-  if (!is.null(w)) args$weights <- w
-  do.call(MASS::glm.nb, args)
+  r2 <- -expm1(-2 * (ll - ll.r) / n)
+  # Only probability masses are bounded by one. Applying the correction
+  # to continuous densities would change R2 when the units of y change.
+  if (!discrete) return(r2)
+  if (ll.r == 0) stop("R2_lik is undefined for a reduced log-likelihood of zero.")
+  r2 / -expm1(2 * ll.r / n)
 }
 
-# Response on the scale of fitted probabilities.
-glm_response <- function(mod) {
-  y <- model.response(model.frame(mod))
-  if (is.matrix(y) && ncol(y) == 2) y <- y[, 1] / rowSums(y)
-  if (is.factor(y)) y <- as.numeric(y) - 1
-  as.vector(y)
+# Final check after any automatic baseline construction or lmer ML refit.
+model_loglik <- function(m, label = "mod") {
+  if (is_reml_fit(m)) stop("R2_lik cannot use a REML likelihood. Refit with ML.")
+  loglik(m, label)
+}
+
+# Residual R2 on the scale of the linear predictor ----
+
+# As for glmer, the variance of the fixed part is var(X beta). Including
+# the fitted random effects here would count their variation twice.
+# predictor_parts() returns the response y, the conditional mean mu, the
+# fixed part eta (with any offset), the random-effect variance s2, and the
+# family and link.
+glm_resid_fraction <- function(mod, sigma2_d) {
+  p <- predictor_parts(mod)
+  sig2e <- if (pglmm_extended_resid(mod)) {
+    pglmm_sig2e(mod, p$y, p$mu, sigma2_d)
+  } else {
+    glm_sig2e(p$y, p$mu, p$family, p$link, sigma2_d)
+  }
+  sig2e / (var(p$eta) + p$s2 + sig2e)
+}
+
+glm_resid_r2 <- function(mod, mod.r, sigma2_d) {
+  1 - glm_resid_fraction(mod, sigma2_d) / glm_resid_fraction(mod.r, sigma2_d)
+}
+
+# The distribution-specific variance sigma2_d of R2_resid() for a family and
+# link: the variance of the working residuals ("s2w"), or for binomial models
+# the link-specific constants "NS" and "rNS".
+glm_sig2e <- function(y, mu, family, link, sigma2_d) {
+  if (sigma2_d != "s2w") {
+    if (family != "binomial") stop("Use sigma2_d = 's2w' for this family.")
+    if (link == "probit" && sigma2_d == "NS") return(1)
+    if (link != "logit") stop("Use sigma2_d = 's2w' for this link.")
+    return(if (sigma2_d == "NS") pi^2 / 3 else 0.8768809 * pi^2 / 3)
+  }
+  g <- stats::make.link(link)
+  stats::var((y - mu) / g$mu.eta(g$linkfun(mu)))
+}
+
+# Prediction errors ----
+
+# The conditional prediction error of residual i given the other residuals
+# is (P r)[i] / P[i,i], with P = solve(V). Factor V only once.
+conditional_errors <- function(V, r) {
+  P <- chol2inv(chol(V))
+  as.vector(P %*% r) / diag(P)
 }

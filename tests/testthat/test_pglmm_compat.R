@@ -125,8 +125,8 @@ test_that("Gaussian predictions include the fixed trend on the response scale", 
     h <- as.numeric(x$H)
     data.frame(Y_hat = h - tip_errors(A, h))
   }
-  score <- R2_pred.pglmm
+  score <- pred_r2.pglmm
   environment(score) <- list2env(list(pglmm_predicted_values = old_predict),
                                  parent = environment(score))
-  expect_equal(score(m, NULL, "tip_rm"), 1 - var(tip_errors(A, drop(m$H))) / var(y))
+  expect_equal(score(m, NULL, gaussian.pred = "tip_rm"), 1 - var(tip_errors(A, drop(m$H))) / var(y))
 })

@@ -1,0 +1,30 @@
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+name: test-coverage
+
+permissions: read-all
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::covr, daijiang/phyr
+          needs: coverage
+      # Prints the coverage by file and the untested lines in the job log.
+      - name: Test coverage
+        run: |
+          coverage <- covr::package_coverage(quiet = FALSE)
+          print(coverage)
+          print(covr::zero_coverage(coverage)[c("filename", "line")])
+        shell: Rscript {0}

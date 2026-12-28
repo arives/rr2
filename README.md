@@ -44,7 +44,8 @@ the total.
 
 Use a single function such as `R2_pred(full, reduced)`, or select
 measures with `R2(full, reduced, lik = FALSE)`. For `phylolm`, supply
-the phylogeny as `phy` for residual and prediction R².
+the phylogeny as `phy` for residual and prediction R². Without it `R2()`
+skips them.
 
 For discrete responses, `R2_lik()` applies the Nagelkerke correction
 using the reduced log-likelihood. Continuous responses use the ordinary
@@ -61,7 +62,7 @@ returns the available estimates.
 |----|----|----|----|
 | `stats::lm()` | Yes | Yes | Yes |
 | `stats::glm()` or `lme4::glmer()`, binomial, Poisson or Gamma | Yes | Yes | Yes |
-| Other likelihood-based `glm()` or `glmer()` fits | Yes | No | Yes |
+| Other likelihood-based `glm()` or `glmer()` fits, including `glmer.nb()` | Yes | No | Yes |
 | Quasi-likelihood `glm()` | No | No | Yes |
 | `MASS::glm.nb()` | Yes | Yes | Yes |
 | `lme4::lmer()` or `lmerTest::lmer()` | ML refit | Yes | Yes |
@@ -391,6 +392,7 @@ R2(mod = z.f.lm, mod.r = z.x.lm)
     ## 0.2473776 0.2473776 0.2473776
 
 ``` r
+# partialR2() and partialR2adj() are for lm() only
 partialR2(mod = z.f.lm, mod.r = z.x.lm)
 ```
 
@@ -655,5 +657,10 @@ by filing an issue on Github
 [here](https://github.com/arives/rr2/issues) or making pull requests. It
 may be easier if you first open an issue outlining what you will do in
 the pull request.
+
+The code for each family of models is in one file,
+`R/methods-<family>.R`. The comments at the top of `R/generics.R`
+explain how to support a new class, and `tests/README.md` how to test
+it.
 
 Questions about the package can also be posted as issues on Github.

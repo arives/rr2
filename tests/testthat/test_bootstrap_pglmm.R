@@ -53,22 +53,22 @@ test_that("automatic phyr bootstrap requires an identifiable design and simulato
                                     add.obs.re = FALSE, REML = FALSE))
   bad <- m
   bad$bayes <- TRUE
-  expect_error(pglmm_generator(bad), "Bayesian")
+  expect_error(response_generator(bad), "Bayesian")
   bad <- m
   bad$prior.weights <- rep(2, nrow(d))
-  expect_error(pglmm_generator(bad), "weights")
+  expect_error(response_generator(bad), "weights")
   bad <- m
   bad$call <- NULL
-  expect_error(pglmm_refitter(bad), "stored formula")
+  expect_error(response_refitter(bad), "stored formula")
   bad <- m
   bad$data <- bad$data[-1, ]
-  expect_error(pglmm_refitter(bad), "fitted rows")
+  expect_error(response_refitter(bad), "fitted rows")
   bad <- m
   bad$data$.rr2_y <- 0
-  expect_error(pglmm_refitter(bad), "Reserved")
+  expect_error(response_refitter(bad), "Reserved")
   bad <- m
   bad$data$x[1] <- bad$data$x[1] + 1
-  expect_error(suppressMessages(pglmm_refitter(bad)(d$counts)), "design changed")
+  expect_error(suppressMessages(response_refitter(bad)(d$counts)), "design changed")
 })
 
 test_that("known sampling variances are preserved in both refits", {

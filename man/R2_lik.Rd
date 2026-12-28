@@ -35,7 +35,9 @@ For a partial R2 the denominator uses the supplied reduced model.
 Continuous densities can exceed one, so Gaussian, Gamma and beta models
 use the unscaled expression. For \code{MASS::glm.nb} the reduced fit
 estimates its own shape. For Gamma GLMs the common shape is estimated
-by maximum likelihood. For \code{lm} and \code{glm}, \eqn{n} counts
+by maximum likelihood. Two \code{lme4::glmer.nb} fits can each use their
+own estimated shape. Their automatic baseline is a \code{MASS::glm.nb} fit
+that estimates its own shape, which rr2 reports with a warning. For \code{lm} and \code{glm}, \eqn{n} counts
 rows of positive weight, including one row per nonempty binomial group.
 
 For two-column binomial counts with additional weights, use the same
@@ -81,136 +83,17 @@ Omit \code{mod.r} to compare against the intercept-only model when
 available. See \code{\link{R2}} for the families requiring a reduced fit.
 }
 \examples{
-library(ape)
-library(phylolm)
-library(lme4)
-library(nlme)
-library(phyr)
+# Partial R2 of a predictor in a binomial GLMM
+d <- lme4::cbpp
+full <- lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
+                    data = d, family = binomial())
+reduced <- update(full, . ~ . - period)
+R2_lik(full, reduced)
+R2_lik(full)
 
-set.seed(12345)
-p1 <- 10
-nsample <- 10
-n <- p1 * nsample
-
-d <- data.frame(x1 = 0, x2 = 0, u1 = rep(1:p1, each = nsample),
-                u2 = rep(1:p1, times = nsample))
-d$u1 <- as.factor(d$u1)
-d$u2 <- as.factor(d$u2)
-
-b1 <- 1
-b2 <- -1
-sd1 <- 1.5
-
-d$x1 <- rnorm(n = n)
-d$x2 <- rnorm(n = n)
-d$y.lmm <- b1 * d$x1 + b2 * d$x2 + 
-  rep(rnorm(n = p1, sd = sd1), each = nsample) +
-  rep(rnorm(n = p1, sd = sd1), times = nsample) + 
-  rnorm(n = n)
-
-prob <- inv.logit(b1 * d$x1 + rep(rnorm(n = p1, sd = sd1), each = nsample))
-d$y.glmm <- rbinom(n = n, size = 1, prob = prob)
-
-# LMM with two fixed and two random effects ----
-z.f <- lmer(y.lmm ~ x1 + x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
-z.x <- lmer(y.lmm ~ x1 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
-z.v <- lmer(y.lmm ~ 1 + (1 | u2), data = d, REML = FALSE)
-z.0 <- lm(y.lmm ~ 1, data = d)
-
-R2_lik(z.f, z.x)
-R2_lik(z.f, z.v)
-R2_lik(z.f)
-
-# GLMM with one fixed and one random effect ----
-z.f <- glmer(y.glmm ~ x1 + (1 | u1), data = d, family = 'binomial')
-z.x <- glmer(y.glmm ~ 1 + (1 | u1), data = d, family = 'binomial')
-z.v <- glm(y.glmm ~ x1, data = d, family = 'binomial')
-
-R2_lik(z.f, z.x)
-R2_lik(z.f, z.v)
-R2_lik(z.f)
-
-# PGLS with a single fixed effect ----
-n <- 100
-d <- data.frame(x = array(0, dim = n), y = 0)
-
-b1 <- 1.5
-signal <- 0.5
-
-phy <- compute.brlen(rtree(n = n), method = 'Grafen', power = 1)
-phy.x <- compute.brlen(phy, method = 'Grafen', power = .0001)
-
-# Generate random data
-x <- rTraitCont(phy.x, model = 'BM', sigma = 1)
-e <- signal^0.5 * rTraitCont(phy, model = 'BM', sigma = 1) + (1-signal)^0.5 * rnorm(n = n)
-d$x <- x[match(names(e), names(x))]
-d$y <- b1 * x + e
-rownames(d) <- phy$tip.label
-d$sp <- phy$tip.label
-
-z.f <- pglmm_compare(y ~ x, data = d, phy = phy, REML=FALSE)
-z.x <- pglmm_compare(y ~ 1, data = d, phy = phy, REML=FALSE)
-z.v <- glm(y ~ x, data = d)
-
-R2_lik(z.f, z.x)
-R2_lik(z.f, z.v)
-R2_lik(z.f)
-
-# These data can also be fit with phylolm() in {phylolm}
-z.f <- phylolm(y ~ x, phy = phy, data = d, model = 'lambda')
-z.x <- phylolm(y ~ 1, phy = phy, data = d, model = 'lambda')
-z.v <- lm(y ~ x, data = d)
-
-R2_lik(z.f, z.x)
-R2_lik(z.f, z.v)
-R2_lik(z.f)
-
-# This also works for models fit with gls() in {nlme}
-z.f <- gls(y ~ x, data = d, correlation = corPagel(1, phy, form = ~sp), method = "ML")
-z.x <- gls(y ~ 1, data = d, correlation = corPagel(1, phy, form = ~sp), method = "ML")
-z.v <- lm(y ~ x, data = d)
-
-R2_lik(z.f, z.x)
-R2_lik(z.f, z.v)
-R2_lik(z.f)
-
-# PGLMM with one fixed effect ----
-set.seed(9)
-n <- 100
-b1 <- 1.5
-signal <- 2
-
-phy <- compute.brlen(rtree(n = n), method = 'Grafen', power = 1)
-phy.x <- compute.brlen(phy, method = 'Grafen', power = .0001)
-
-# Generate random data
-x <- rnorm(n)
-d <- data.frame(x = x, y = 0)
-
-e <- signal * rTraitCont(phy, model = 'BM', sigma = 1)
-e <- e[match(phy$tip.label, names(e))]
-
-d$y <- rbinom(n = n, size = 1, prob = inv.logit(b1 * d$x + e))
-rownames(d) <- phy$tip.label
-
-z.f <- phyloglm(y ~ x, data = d, start.alpha = 1, phy = phy)
-z.x <- phyloglm(y ~ 1, data = d, phy = phy, start.alpha = min(20, z.f$alpha))
-z.v <- glm(y ~ x, data = d, family = 'binomial')
-
-R2_lik(z.f, z.x)
-R2_lik(z.f, z.v)
-R2_lik(z.f)
-
-# These data can also be fit with pglmm_compare(), although note that 
-# this is a different model from phyloglm()
-
-z.f <- pglmm_compare(y ~ x, data = d, family = "binomial", phy = phy, REML=FALSE)
-z.x <- pglmm_compare(y ~ 1, data = d, family = "binomial", phy = phy, REML=FALSE)
-z.v <- glm(y ~ x, data = d, family = "binomial")
-
-R2_lik(z.f, z.x)
-R2_lik(z.f, z.v)
-R2_lik(z.f)
+# Fit gls models by maximum likelihood
+m <- nlme::gls(mpg ~ wt, data = mtcars, method = "ML")
+R2_lik(m)
 }
 \references{
 Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028

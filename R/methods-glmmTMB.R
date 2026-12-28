@@ -1,3 +1,5 @@
+# glmmTMB::glmmTMB() ----
+
 # Keep glmmTMB optional, including when a saved fit is read in a new session.
 tmb_family <- function(m) {
   if (inherits(m, "glmmTMB") && !requireNamespace("glmmTMB", quietly = TRUE)) {
@@ -9,19 +11,30 @@ tmb_family <- function(m) {
 
 tmb_counts <- c("poisson", "nbinom1", "nbinom2", "nbinom12", "binomial", "betabinomial")
 
-check_tmb_pair <- function(mod, mod.r) {
+#' @exportS3Method
+validate_pair.glmmTMB <- function(mod, mod.r) {
   fam <- tmb_family(mod)
   if (!fam %in% c("gaussian", "Gamma", "beta", tmb_counts)) {
     stop("Unsupported glmmTMB family: ", fam, ".")
   }
   if (is.null(mod.r)) return(invisible(NULL))
-  if (!class(mod.r)[1] %in% c("glmmTMB", "lm", "glm", "negbin")) {
-    stop("mod.r must be a glmmTMB, lm, glm or glm.nb fit.")
+  allowed <- fit_types$glmmTMB$reduced
+  if (!fit_type(mod.r) %in% allowed) {
+    stop("mod.r must be class ", paste(allowed, collapse = " or "), ".")
   }
   if (fam != tmb_family(mod.r) || family(mod)$link != family(mod.r)$link) {
     stop("mod and mod.r must have the same family and link.")
   }
   check_comparison(mod, mod.r)
+}
+
+#' @exportS3Method
+is_reml_fit.glmmTMB <- function(m) isTRUE(as.logical(m$modelInfo$REML))
+
+#' @exportS3Method
+fit_method.glmmTMB <- function(m) {
+  if (is_reml_fit(m)) return("REML")
+  if (ncol(glmmTMB::getME(m, "Z"))) "Laplace" else "ML"
 }
 
 # Inspect the specification even if a fitted slope happens to be zero.
@@ -31,13 +44,23 @@ tmb_zi <- function(m) {
   if (attr(f, "intercept") == 1L) "constant" else "none"
 }
 
-tmb_lik_problem <- function(m) {
+tmb_converged <- function(m) isTRUE(m$fit$convergence == 0) && !identical(m$sdr$pdHess, FALSE)
+
+#' @exportS3Method
+lik_problem.glmmTMB <- function(m) {
   if (is_reml_fit(m)) return("Refit glmmTMB models with REML = FALSE for R2_lik.")
   if (length(m$modelInfo$priors)) return("R2_lik requires a glmmTMB fit without priors.")
-  if (!isTRUE(m$fit$convergence == 0) || identical(m$sdr$pdHess, FALSE)) {
+  if (!tmb_converged(m)) {
     return("R2_lik requires a converged glmmTMB fit with a positive definite Hessian.")
   }
   NULL
+}
+
+#' @exportS3Method
+resid_problem.glmmTMB <- function(mod, mod.r, phy = NULL) {
+  problem <- tmb_resid_problem(mod)
+  if (is.null(problem) && inherits(mod.r, "glmmTMB")) problem <- tmb_resid_problem(mod.r)
+  problem
 }
 
 tmb_resid_problem <- function(m) {
@@ -55,24 +78,28 @@ tmb_resid_problem <- function(m) {
 # Keep the conditional offset separate from any offsets in other components.
 tmb_offset <- function(m) m$obj$env$data$offset
 
-tmb_null_model <- function(m) {
-  mf <- model.frame(m)
-  d <- data.frame(.rr2_offset = tmb_offset(m), row.names = rownames(mf))
+#' @exportS3Method
+baseline_kind.glmmTMB <- function(mod) "glmmTMB"
+
+#' @exportS3Method
+null_model.glmmTMB <- function(mod) {
+  mf <- model.frame(mod)
+  d <- data.frame(.rr2_offset = tmb_offset(mod), row.names = rownames(mf))
   d$.rr2_y <- model.response(mf)
   d$.rr2_w <- stats::model.weights(mf)
   if (is.null(d$.rr2_w)) d$.rr2_w <- 1
   offset <- stats::offset
-  zi <- if (tmb_zi(m) == "none") ~ 0 else ~ 1
+  zi <- if (tmb_zi(mod) == "none") ~ 0 else ~ 1
   disp <- ~ 1
-  if (any(m$obj$env$data$zioffset != 0)) {
-    d$.rr2_zi <- m$obj$env$data$zioffset
+  if (any(mod$obj$env$data$zioffset != 0)) {
+    d$.rr2_zi <- mod$obj$env$data$zioffset
     zi <- ~ 1 + offset(.rr2_zi)
   }
-  if (any(m$obj$env$data$dispoffset != 0)) {
-    d$.rr2_disp <- m$obj$env$data$dispoffset
+  if (any(mod$obj$env$data$dispoffset != 0)) {
+    d$.rr2_disp <- mod$obj$env$data$dispoffset
     disp <- ~ 1 + offset(.rr2_disp)
   }
-  fam <- family(m)
+  fam <- family(mod)
   # With constant mu and dispersion only phi + mu/psi is identifiable
   # in nbinom12. The same NB law has size mu / (phi + mu/psi).
   if (fam$family == "nbinom12" && all(d$.rr2_offset == d$.rr2_offset[1]) &&
@@ -105,6 +132,14 @@ tmb_constant <- function(m) {
   all(o == o[1]) && !any(m$obj$env$data$zioffset != 0)
 }
 
+#' @exportS3Method
+baseline_implicit.glmmTMB <- function(mod, use) {
+  !use[1] && (!use[2] || tmb_family(mod) != "gaussian") && tmb_constant(mod)
+}
+
+#' @exportS3Method
+is_discrete.glmmTMB <- function(m) tmb_family(m) %in% tmb_counts
+
 tmb_error_var <- function(m) {
   if (!inherits(m, "glmmTMB")) return(response_error_var(m))
   var(comparison_data(m)$y - tmb_predict(m, "response")[tmb_keep(m)])
@@ -136,7 +171,7 @@ tmb_ranef_var <- function(m, Z) {
 
 tmb_resid_var <- function(m, sigma2_d) {
   if (!inherits(m, "glmmTMB")) {
-    if (family(m)$family == "gaussian") return(stats::deviance(m) / stats::nobs(m))
+    if (family(m)$family == "gaussian") return(lm_resid_var(m))
     return(glm_resid_fraction(m, sigma2_d))
   }
   keep <- tmb_keep(m)
@@ -160,4 +195,100 @@ tmb_resid_var <- function(m, sigma2_d) {
     stop("Use sigma2_d = 's2w' for this glmmTMB model.")
   }
   s / (v + s)
+}
+
+#' @exportS3Method
+resid_r2.glmmTMB <- function(mod, mod.r, phy = NULL, sigma2_d = "s2w") {
+  reduced <- if (is.null(mod.r)) 1 else tmb_resid_var(mod.r, sigma2_d)
+  1 - tmb_resid_var(mod, sigma2_d) / reduced
+}
+
+#' @exportS3Method
+pred_r2.glmmTMB <- function(mod, mod.r, phy = NULL, gaussian.pred = "tip_rm") {
+  reduced <- if (is.null(mod.r)) var(comparison_data(mod)$y) else tmb_error_var(mod.r)
+  1 - tmb_error_var(mod) / reduced
+}
+
+# Bootstrap ----
+
+#' @exportS3Method
+response_generator.glmmTMB <- function(m, phy = NULL) {
+  keep <- tmb_keep(m)
+  function() {
+    y <- stats::simulate(m)[[1]]
+    if (NROW(y) != length(keep)) stop("Cannot align simulated glmmTMB responses.")
+    y <- response_fraction(y)$y
+    y[keep]
+  }
+}
+
+# Refitting the stored call preserves random effects, dispersion and
+# zero inflation. Use a separate response column so transformed outcomes
+# and cbind(successes, trials - successes) do not overwrite predictors.
+#' @exportS3Method
+response_refitter.glmmTMB <- function(m, phy = NULL) {
+  cl <- m$call
+  f <- stats::formula(m)
+  env <- environment(f)
+  mf <- model.frame(m)
+  y0 <- model.response(mf)
+  keep <- tmb_keep(m)
+  rows <- rownames(mf)
+  if (is.null(cl$data) || "." %in% all.names(f)) {
+    stop("Supply bootstrap for glmmTMB fits without explicit data and predictors.")
+  }
+  data <- as.data.frame(eval(cl$data, envir = env))
+  i <- match(rows, rownames(data))
+  if (anyNA(i) || any(c(".rr2_y", ".rr2_w", ".rr2_o") %in% names(data))) {
+    stop("Cannot identify the original glmmTMB data. Supply bootstrap.")
+  }
+  data <- data[i, , drop = FALSE]
+  cl[[1]] <- quote(glmmTMB::glmmTMB)
+  cl$REML <- is_reml_fit(m)
+  cl$data <- quote(.rr2_data)
+  cl$subset <- NULL
+  f[[2]] <- quote(.rr2_y)
+  cl$formula <- f
+  cl$family <- quote(.rr2_family)
+  cl$ziformula <- stats::formula(m, component = "zi")
+  cl$dispformula <- stats::formula(m, component = "disp")
+  if (!is.null(cl$weights)) {
+    data$.rr2_w <- stats::model.weights(mf)
+    cl$weights <- quote(.rr2_w)
+  }
+  if (!is.null(cl$offset)) {
+    data$.rr2_o <- mf[["(offset)"]]
+    cl$offset <- quote(.rr2_o)
+  }
+  if (is.factor(y0)) y0 <- response_fraction(y0)$y
+  design <- c("X", "Xzi", "Xdisp", "XS", "XziS", "XdispS", "Z", "Zzi", "Zdisp",
+              "offset", "zioffset", "dispoffset", "weights", "size")
+  # A two-column response can add names to trial totals on refit.
+  # Check the row identities separately from the numeric design.
+  inputs <- function(fit) lapply(fit$obj$env$data[design], unname)
+  original <- inputs(m)
+  function(y) {
+    response <- y0
+    if (is.matrix(response)) {
+      n <- rowSums(response)[keep]
+      k <- round(y * n)
+      response[keep, ] <- cbind(k, n - k)
+    } else {
+      response[keep] <- y
+    }
+    data$.rr2_y <- response
+    fit <- eval(cl, list(.rr2_data = data, .rr2_family = family(m)), enclos = env)
+    if (!identical(rownames(model.frame(fit)), rows) ||
+        !isTRUE(all.equal(original, inputs(fit)))) {
+      stop("The glmmTMB design changed during refitting. Supply bootstrap.")
+    }
+    fit
+  }
+}
+
+#' @exportS3Method
+check_refit.glmmTMB <- function(m) {
+  if (!tmb_converged(m)) {
+    stop("glmmTMB refit did not converge or had a non-positive-definite Hessian.")
+  }
 }

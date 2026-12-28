@@ -100,7 +100,7 @@ test_that("a constant nbinom12 baseline has just one estimable shape", {
   d$nb <- rnbinom(nrow(d), mu = mu, size = mu / (1.5 + mu / 6))
   m <- glmmTMB::glmmTMB(nb ~ x, data = d, family = glmmTMB::nbinom12())
   r <- MASS::glm.nb(nb ~ 1, data = d)
-  expect_equal(as.numeric(logLik(tmb_null_model(m))), as.numeric(logLik(r)), tolerance = 1e-6)
+  expect_equal(as.numeric(logLik(null_model(m))), as.numeric(logLik(r)), tolerance = 1e-6)
   ll <- as.numeric(logLik(m))
   ll0 <- as.numeric(logLik(r))
   expect_equal(R2_lik(m), (1 - exp(2 * (ll0 - ll) / nrow(d))) / (1 - exp(2 * ll0 / nrow(d))),

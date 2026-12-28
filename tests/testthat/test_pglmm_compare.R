@@ -11,7 +11,7 @@ test_that("R2s of pglmm_compare models of each family", {
     expect_equal(names(r), expected)
     expect_true(all(is.finite(r) & r < 1))
     # the default reduced model
-    m0 <- suppressMessages(pglmm_null_model(m))
+    m0 <- suppressMessages(null_model(m))
     expect_equal(r, suppressMessages(R2(m, m0)))
   }
 })

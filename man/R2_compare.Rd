@@ -14,8 +14,9 @@ R2_compare(mod, reduced, phy = NULL, ..., diagnostics = FALSE)
 \item{reduced}{A named list of reduced model fits. Use a \code{NULL}
 entry for the automatic baseline.}
 
-\item{phy}{Phylogeny of class \code{phylo}, required for prediction and
-residual R2 of \code{phylolm} models.}
+\item{phy}{Phylogeny of class \code{phylo} used to fit \code{phylolm}
+models. Without it \code{R2()} skips their residual and prediction R2.
+A tree that does not reproduce the likelihood of a fit gives a warning.}
 
 \item{...}{Arguments passed to \code{\link{R2}}, including \code{sigma2_d},
 \code{gaussian.pred}, \code{lik}, \code{resid} and \code{pred}.}

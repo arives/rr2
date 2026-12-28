@@ -31,8 +31,9 @@ alternatives are \code{"NS"} and \code{"rNS"}, and for binomial probit
 models \code{"NS"}. Beta, beta-binomial and constant zero-inflation phyr
 models also support \code{"delta"}.}
 
-\item{phy}{Phylogeny of class \code{phylo}, required for prediction and
-residual R2 of \code{phylolm} models.}
+\item{phy}{Phylogeny of class \code{phylo} used to fit \code{phylolm}
+models. Without it \code{R2()} skips their residual and prediction R2.
+A tree that does not reproduce the likelihood of a fit gives a warning.}
 }
 \value{
 A numeric residual R2.
@@ -94,7 +95,8 @@ The default \code{"s2w"} uses the variance of working residuals,
 binomial data, \eqn{y} is a proportion. For a logit link, \code{"NS"}
 uses \eqn{\pi^2/3} and \code{"rNS"} uses \eqn{0.8768809\pi^2/3}.
 For probit, \code{"NS"} uses one. Use \code{"s2w"} for complementary
-log-log links and for Poisson, negative binomial and Gamma fits.
+log-log links and for Poisson, negative binomial and Gamma fits, which
+reject the other options.
 
 \strong{glmmTMB.} For identity-link Gaussian fits, use the mean fitted
 residual variance, including dispersion covariates. For other supported
@@ -136,165 +138,25 @@ Residual R2 is unavailable for models with known sampling variances.
 Use \code{phyr::pglmm_heterogeneity(mod)} to summarize heterogeneity.
 }
 \examples{
-library(ape)
-library(phylolm)
-library(lme4)
-library(nlme)
-library(phyr)
+# Partial R2 of a predictor in a binomial GLMM. The choice of sigma2_d
+# affects the result.
+d <- lme4::cbpp
+full <- lme4::glmer(cbind(incidence, size - incidence) ~ period + (1 | herd),
+                    data = d, family = binomial())
+reduced <- update(full, . ~ . - period)
+R2_resid(full, reduced)
+R2_resid(full, reduced, sigma2_d = "NS")
 
-set.seed(12345)
-p1 <- 10
-nsample <- 10
-n <- p1 * nsample
-
-d <- data.frame(x1 = 0, x2 = 0, u1 = rep(1:p1, each = nsample),
-                u2 = rep(1:p1, times = nsample))
-d$u1 <- as.factor(d$u1)
-d$u2 <- as.factor(d$u2)
-
-b1 <- 1
-b2 <- -1
-sd1 <- 1.5
-
-d$x1 <- rnorm(n = n)
-d$x2 <- rnorm(n = n)
-d$y.lmm <- b1 * d$x1 + b2 * d$x2 + 
-  rep(rnorm(n = p1, sd = sd1), each = nsample) +
-  rep(rnorm(n = p1, sd = sd1), times = nsample) + 
-  rnorm(n = n)
-
-prob <- inv.logit(b1 * d$x1 + rep(rnorm(n = p1, sd = sd1), each = nsample))
-d$y.glmm <- rbinom(n = n, size = 1, prob = prob)
-
-# LMM with two fixed and two random effects ----
-z.f <- lmer(y.lmm ~ x1 + x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
-z.x <- lmer(y.lmm ~ x1 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
-z.v <- lmer(y.lmm ~ 1 + (1 | u2), data = d, REML = FALSE)
-z.0 <- lm(y.lmm ~ 1, data = d)
-
-R2_resid(z.f, z.x)
-R2_resid(z.f, z.v)
-R2_resid(z.f)
-
-# GLMM with one fixed and one random effect ----
-z.f <- glmer(y.glmm ~ x1 + (1 | u1), data = d, family = 'binomial')
-z.x <- glmer(y.glmm ~ 1 + (1 | u1), data = d, family = 'binomial')
-z.v <- glm(y.glmm ~ x1, data = d, family = 'binomial')
-
-R2_resid(z.f, z.x)
-R2_resid(z.f, z.v)
-R2_resid(z.f)
-
-# The partial contribution of x1 in a Gaussian community model
-m <- pglmm(y.lmm ~ x1 + x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
-m.r <- pglmm(y.lmm ~ x2 + (1 | u1) + (1 | u2), data = d, REML = FALSE)
-R2_resid(m, m.r)
-
-# Beta regression with a site intercept in versions of phyr with beta models
-if (utils::packageVersion("phyr") >= "1.9.9") {
-  d$b <- plogis(d$y.glmm + d$x1 + d$x2)
-  m <- pglmm(b ~ x1 + (1 | u1), data = d, family = "beta", REML = FALSE)
-  R2_resid(m)
-  R2_resid(m, sigma2_d = "delta")
-}
-
-# PGLS with a single fixed effect ----
-n <- 100
-d <- data.frame(x = array(0, dim = n), y = 0)
-
-b1 <- 1.5
-signal <- 0.7
-
-phy <- compute.brlen(rtree(n = n), method = 'Grafen', power = 1)
-phy.x <- compute.brlen(phy, method = 'Grafen', power = .0001)
-
-# Generate random data
-x <- rTraitCont(phy.x, model = 'BM', sigma = 1)
-e <- signal ^ 0.5 * rTraitCont(phy, model = 'BM', sigma = 1) +
-  (1 - signal) ^ 0.5 * rnorm(n = n)
-d$x <- x[match(names(e), names(x))]
-d$y <- b1 * x + e
-rownames(d) <- phy$tip.label
-d$sp <- phy$tip.label
-
-z.x <- pglmm_compare(y ~ 1, phy = phy, data = d, REML=FALSE)
-z.f <- pglmm_compare(y ~ x, phy = phy, data = d, REML=FALSE)
-z.v <- lm(y ~ x, data = d)
-
-R2_resid(z.f, z.x)
-R2_resid(z.f, z.v)
-R2_resid(z.f)
-
-z.x <- phylolm(y ~ 1, phy = phy, data = d, model = 'lambda')
-z.f <- phylolm(y ~ x, phy = phy, data = d, model = 'lambda')
-z.v <- lm(y ~ x, data = d)
-
-R2_resid(z.f, z.x, phy = phy)
-R2_resid(z.f, z.v, phy = phy)
-R2_resid(z.f, phy = phy)
-
-# This also works for models fit with gls() in {nlme}
-z.f <- gls(y ~ x, data = d, correlation = corPagel(1, phy, form = ~sp), method = "ML")
-z.x <- gls(y ~ 1, data = d, correlation = corPagel(1, phy, form = ~sp), method = "ML")
-z.v <- lm(y ~ x, data = d)
-
-R2_resid(z.f, z.x)
-R2_resid(z.f, z.v)
-R2_resid(z.f)
-
-# Specify tip variances to recover the covariance on a non-ultrametric tree.
-
-phy.nu <- rtree(n = n)
-
-# Generate random data
-e <- signal ^ 0.5 * rTraitCont(phy.nu, model = 'BM', sigma = 1) +
-  (1 - signal) ^ 0.5 * rnorm(n = n)
-d$x <- x[match(names(e), names(x))]
-d$y <- b1 * d$x + e
-rownames(d) <- phy.nu$tip.label
-d$sp <- phy.nu$tip.label
-
-d$tip_var <- diag(vcv.phylo(phy.nu))[d$sp]
-z.x <- gls(y ~ 1,data = d,
-         correlation = corPagel(1, phy.nu, form = ~sp),
-         weights=varFixed(~tip_var), method = "ML")
-z.f <- gls(y ~ x,data = d,
-         correlation = corPagel(1, phy.nu, form = ~sp),
-         weights=varFixed(~tip_var), method = "ML")
-z.v <- lm(y ~ x, weights = 1 / tip_var, data = d)
-
-R2_resid(z.f, z.x)
-R2_resid(z.f, z.v)
-R2_resid(z.f)
-
-# PGLMM with one fixed effect ----
-
-n <- 100
-b1 <- 1.5
-signal <- 2
-
-phy <- compute.brlen(rtree(n = n), method = 'Grafen', power = 1)
-phy.x <- compute.brlen(phy, method = 'Grafen', power = .0001)
-
-# Generate random data
-x <- rnorm(n)
-d <- data.frame(x = x, y = 0)
-
-e <- signal * rTraitCont(phy, model = 'BM', sigma = 1)
-e <- e[match(phy$tip.label, names(e))]
-
-d$y <- rbinom(n = n, size = 1, prob = inv.logit(b1 * d$x + e))
-rownames(d) <- phy$tip.label
-
-# Use the function pglmm_compare in {phyr}.
-z.f <- pglmm_compare(y ~ x, data = d, family = "binomial", phy = phy)
-z.x <- pglmm_compare(y ~ 1, data = d, family = "binomial", phy = phy)
-z.v <- glm(y ~ x, data = d, family = 'binomial')
-
-R2_resid(z.f, z.x)
-R2_resid(z.f, z.v)
-R2_resid(z.f)
-
+# For gls on a non-ultrametric tree, specify the tip variances in
+# addition to the correlation structure to recover the covariance.
+set.seed(1)
+phy <- ape::rtree(40)
+d <- data.frame(x = rnorm(40), sp = phy$tip.label, row.names = phy$tip.label)
+d$y <- d$x + ape::rTraitCont(phy)[d$sp]
+d$tip_var <- diag(ape::vcv(phy))[d$sp]
+m <- nlme::gls(y ~ x, data = d, correlation = ape::corBrownian(1, phy, form = ~sp),
+               weights = nlme::varFixed(~tip_var), method = "ML")
+R2_resid(m, lm(y ~ x, data = d, weights = 1 / tip_var))
 }
 \references{
 Ives A.R. and Li D. 2018. rr2: An R package to calculate R2s for regression models. Journal of Open Source Software. DOI:10.21105/joss.01028
