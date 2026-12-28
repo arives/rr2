@@ -50,7 +50,10 @@ an independent binomial GLM for that fit and warns.
 
 Use converged maximum likelihood \code{glmmTMB} fits without priors.
 The discrete correction applies to Poisson, negative binomial, binomial
-and beta-binomial fits, including zero-inflated versions.
+and beta-binomial fits, including zero-inflated versions. With a
+constant mean and dispersion, the two dispersion parameters of
+\code{nbinom12} identify only one negative binomial size. rr2 uses
+the equivalent \code{nbinom2} parameterization for this automatic baseline.
 
 Fit both phyr models with \code{REML = FALSE}. For non-Gaussian models
 use \code{method = "Laplace"} in a version of phyr that provides it.

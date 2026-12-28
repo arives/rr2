@@ -72,8 +72,13 @@ tmb_null_model <- function(m) {
     d$.rr2_disp <- m$obj$env$data$dispoffset
     disp <- ~ 1 + offset(.rr2_disp)
   }
+  fam <- family(m)
+  # With constant mu and dispersion only phi + mu/psi is identifiable
+  # in nbinom12. The same NB law has size mu / (phi + mu/psi).
+  if (fam$family == "nbinom12" && all(d$.rr2_offset == d$.rr2_offset[1]) &&
+      is.null(d$.rr2_disp)) fam <- glmmTMB::nbinom2(link = fam$link)
   glmmTMB::glmmTMB(.rr2_y ~ 1 + offset(.rr2_offset), data = d,
-                    family = family(m), weights = d$.rr2_w, ziformula = zi, dispformula = disp)
+                    family = fam, weights = d$.rr2_w, ziformula = zi, dispformula = disp)
 }
 
 # Predictions must be in fitted order even with na.exclude.

@@ -90,3 +90,50 @@ test_that("glmmTMB fits support both negative binomial parameterizations, beta a
     if (fam$family == "Gamma") expect_equal(ans, R2(m, glm(b ~ 1, data = d, family = fam)), tolerance = 1e-5)
   }
 })
+
+test_that("a constant nbinom12 baseline has just one estimable shape", {
+  skip_if_not_installed("glmmTMB")
+  skip_if_not("nbinom12" %in% getNamespaceExports("glmmTMB"))
+  set.seed(25)
+  d <- data.frame(x = runif(500, -1, 1))
+  mu <- exp(1 + 2 * d$x)
+  d$nb <- rnbinom(nrow(d), mu = mu, size = mu / (1.5 + mu / 6))
+  m <- glmmTMB::glmmTMB(nb ~ x, data = d, family = glmmTMB::nbinom12())
+  r <- MASS::glm.nb(nb ~ 1, data = d)
+  expect_equal(as.numeric(logLik(tmb_null_model(m))), as.numeric(logLik(r)), tolerance = 1e-6)
+  ll <- as.numeric(logLik(m))
+  ll0 <- as.numeric(logLik(r))
+  expect_equal(R2_lik(m), (1 - exp(2 * (ll0 - ll) / nrow(d))) / (1 - exp(2 * ll0 / nrow(d))),
+               tolerance = 1e-6)
+})
+
+test_that("glmmTMB retains offsets in the dispersion and zero-inflation components", {
+  skip_if_not_installed("glmmTMB")
+  d <- family_example(TRUE)
+  d$o <- log(d$n)
+  z <- glmmTMB::glmmTMB(counts ~ x + (1 | site), data = d, family = poisson(),
+                         ziformula = ~ 1 + offset(o))
+  r <- glmmTMB::glmmTMB(counts ~ 1, data = d, family = poisson(), ziformula = ~ 1 + offset(o))
+  expect_equal(R2_pred(z), R2_pred(z, r))
+  expect_equal(R2_lik(z), R2_lik(z, r))
+  expect_error(R2_resid(z), "constant zero inflation")
+  g <- glmmTMB::glmmTMB(b ~ x + (1 | site), data = d, dispformula = ~ 1 + offset(o))
+  r <- glmmTMB::glmmTMB(b ~ 1, data = d, dispformula = ~ 1 + offset(o))
+  expect_equal(R2(g), R2(g, r), tolerance = 1e-5)
+  expect_equal(R2_diagnostics(r)$method, "ML")
+  expect_error(R2(g, list()), "mod.r")
+  expect_error(R2_resid(z, sigma2_d = "NS"), "constant zero inflation")
+})
+
+test_that("glmmTMB checks the requested family, link and likelihood method", {
+  skip_if_not_installed("glmmTMB")
+  d <- family_example()
+  m <- glmmTMB::glmmTMB(counts ~ x + (1 | site), data = d, family = poisson())
+  expect_error(R2_resid(m, sigma2_d = "NS"), "s2w")
+  m$modelInfo$priors <- list("prior")
+  expect_error(R2_lik(m), "priors")
+  m$modelInfo$family <- gaussian("log")
+  expect_error(R2_resid(m), "identity")
+  m$modelInfo$family <- inverse.gaussian()
+  expect_error(R2(m), "Unsupported glmmTMB family")
+})
