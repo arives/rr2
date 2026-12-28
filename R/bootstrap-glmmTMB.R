@@ -29,6 +29,7 @@ tmb_refitter <- function(m) {
   }
   data <- data[i, , drop = FALSE]
   cl[[1]] <- quote(glmmTMB::glmmTMB)
+  cl$REML <- is_reml_fit(m)
   cl$data <- quote(.rr2_data)
   cl$subset <- NULL
   f[[2]] <- quote(.rr2_y)

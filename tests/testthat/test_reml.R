@@ -96,3 +96,30 @@ test_that("bootstrap omits restricted likelihoods at the start and in individual
   expect_true(all(is.finite(b$draws[, "R2_pred"])))
   expect_true(all(grepl("R2_lik", b$failures)))
 })
+
+test_that("bootstrap refits preserve the fitted method when the call used a variable", {
+  d <- lme4::sleepstudy
+  method <- "ML"
+  g <- nlme::gls(Reaction ~ Days, d, method = method)
+  l <- nlme::lme(Reaction ~ Days, d, random = ~ 1 | Subject, method = method)
+  method <- "REML"
+  expect_equal(gls_refitter(g)(d$Reaction)$method, "ML")
+  expect_equal(lme_refitter(l)(d$Reaction)$method, "ML")
+  expect_true(all(is.finite(R2_boot(g, nsim = 2, seed = 6, resid = FALSE)$draws)))
+})
+
+test_that("bootstrap preserves REML flags from phyr and glmmTMB fits", {
+  d <- lme4::sleepstudy
+  if (utils::packageVersion("phyr") >= "1.9.9") {
+    restricted <- FALSE
+    m <- phyr::pglmm(Reaction ~ Days + (1 | Subject), d, REML = restricted)
+    restricted <- TRUE
+    expect_false(is_reml_fit(pglmm_refitter(m)(d$Reaction)))
+  }
+  if (requireNamespace("glmmTMB", quietly = TRUE)) {
+    restricted <- TRUE
+    m <- glmmTMB::glmmTMB(Reaction ~ Days + (1 | Subject), data = d, REML = restricted)
+    restricted <- FALSE
+    expect_true(is_reml_fit(tmb_refitter(m)(d$Reaction)))
+  }
+})

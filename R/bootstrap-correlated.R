@@ -85,6 +85,7 @@ gls_refitter <- function(m) {
     stop("The original GLS predictors have changed. Supply bootstrap.")
   }
   cl[[1]] <- quote(nlme::gls)
+  cl$method <- m$method
   # Expand a dot before appending a column for the replacement response.
   f <- stats::formula(m$terms)
   f[[2]] <- quote(.rr2_y)

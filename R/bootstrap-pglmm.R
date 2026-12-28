@@ -27,6 +27,7 @@ pglmm_refitter <- function(m) {
   data <- m$data[idx, , drop = FALSE]
   if (any(c(".rr2_y", ".rr2_size") %in% names(data))) stop("Reserved bootstrap column name in data.")
   cl$data <- quote(.rr2_data)
+  cl$REML <- is_reml_fit(m)
   cl$subset <- NULL
   # formula() includes the offset, including one supplied outside the formula.
   cl$offset <- NULL

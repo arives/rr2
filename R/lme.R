@@ -84,6 +84,7 @@ lme_refitter <- function(m) {
   data <- lme_data(m)
   cl <- m$call
   cl[[1]] <- quote(nlme::lme)
+  cl$method <- m$method
   f <- stats::formula(m$terms)
   f[[2]] <- quote(.rr2_y)
   cl$fixed <- f
