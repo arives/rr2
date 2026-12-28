@@ -17,7 +17,7 @@
 #' \deqn{R^2_{pred} = 1 - var(y - \hat y_f)/var(y - \hat y_r).}
 #' With a constant intercept-only prediction the denominator is \eqn{var(y)}.
 #' For grouped binomial data, compare proportions with fitted probabilities.
-#' For \code{lm} and \code{glm}, omit zero-weight rows. Positive weights
+#' For \code{lm}, \code{glm} and \code{glmer}, omit zero-weight rows. Positive weights
 #' affect the fitted model and each retained row contributes one error.
 #' For zero-inflated phyr and \code{glmmTMB} models the predicted mean includes the probability
 #' of an extra zero. Non-Gaussian phyr models use fitted means.

@@ -20,7 +20,10 @@ drop the random effects while retaining residual correlation.}
 
 \item{phy}{Phylogeny of class \code{phylo} used to fit \code{phylolm}
 models. Without it \code{R2()} skips their residual and prediction R2.
-A tree that does not reproduce the likelihood of a fit gives a warning.}
+A tree that does not reproduce the likelihood of a fit gives a warning.
+For \code{phylolm} fits with \code{model = "GC"} or \code{input_error}
+only likelihood R2 is available. rr2 treats a stored \code{input_error}
+expression conservatively because its original value may be unavailable.}
 }
 \value{
 A one-row data frame. The sample size \code{n} counts fitted

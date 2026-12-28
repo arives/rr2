@@ -75,15 +75,24 @@ This is a parametric bootstrap conditional on the fitted design.
   supply \code{bootstrap} to preserve the original grouping.
   Gaussian simulations use the fitted residual standard deviation.
   Other GLMs need a family simulator. For \code{lmer} and \code{glmer},
-  use unconditional simulations and \code{lme4::refit}. The shape of a
-  \code{glmer.nb} fit stays fixed, but its automatic baseline estimates
-  its own shape. The ML refits of REML \code{lmer} fits
+  use unconditional simulations and \code{lme4::refit}. Remove zero-weight
+  rows and empty binomial groups before bootstrapping mixed models.
+  For \code{lme4::glmer.nb}, rr2 calls \code{glmer.nb} on each simulated
+  response to re-estimate shape. This uses the fitted design, weights,
+  offsets and quadrature order with default optimization settings.
+  Use a custom bootstrap for special fitting controls or random terms
+  that cannot be reconstructed from the fitted model frame.
+  A user-fixed negative binomial shape stays fixed.
+  The ML refits of REML \code{lmer} fits
   for likelihood R2 are expected and not listed in \code{warnings}.
 
   For \code{nlme::lme} simulate new random coefficients at each level
   and within-group errors with the fitted variance and correlation.
   For \code{phylolm} and \code{gls}, Gaussian draws use the fitted
-  covariance. Logistic \code{phyloglm} uses \code{phylolm::rbinTrait}.
+  covariance. Automatic \code{phylolm} refits require the fitted tree
+  even for likelihood R2 alone. A mismatch gives a warning. Supply a
+  custom bootstrap for \code{model = "GC"} or \code{input_error}.
+  Logistic \code{phyloglm} uses \code{phylolm::rbinTrait}.
   For \code{binaryPGLMM} each draw includes a new phylogenetic effect.
   Keep the original data for \code{gls} and any objects referenced by
   the fitting calls available and unchanged.

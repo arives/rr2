@@ -92,7 +92,10 @@ returns the available estimates.
   Fit both models with `REML = FALSE` to use ML for all three measures.
 - **Tree required** means the fitted GLS covariance must correspond to a
   tree. The tree is part of the `gls()` fit. Only `phylolm()` needs a
-  separate `phy` argument.
+  separate `phy` argument. For `phylolm` with `model = "GC"` or a stored
+  `input_error` expression, only likelihood R² is available. Automatic
+  simulation requires a supported covariance and the original tree, even
+  for a likelihood-only bootstrap.
 - **Constant ZI** means the zero-inflation probability is constant
   within each model. Prediction R² uses the overall mean, including
   extra zeros.
@@ -122,8 +125,16 @@ R2(m, r)
     ##    R2_lik  R2_resid   R2_pred
     ## 0.4870657 0.5894030 0.6084833
 
-For negative binomial regressions fitted by `MASS::glm.nb()`, the
-automatic baseline and each bootstrap fit estimate their own shape.
+For `MASS::glm.nb()` and `lme4::glmer.nb()`, the automatic baseline and
+each bootstrap fit estimate their own negative binomial shape. For
+`glmer()` with a user-specified shape, rr2 keeps that shape fixed. Check
+`R2_diagnostics(fit)$reduced_model` for `"glm.nb"` (estimated) or
+`"glm"` (fixed). A saved mixed model without lme4’s `nevals` marker is
+treated as fixed.
+
+For `glmer()`, all three scores omit zero-weight observations and empty
+binomial groups. Remove those rows before automatic bootstrapping.
+
 Gamma GLMs and GLMMs use working residuals on the fitted link scale.
 
 The optional **glmmTMB** package supports Gaussian, binomial, Poisson,

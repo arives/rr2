@@ -2,6 +2,11 @@
 
 ## Changes to existing results
 
+* Mixed-model scores now exclude zero-weight rows and empty binomial groups from the sample size, predictor variances and prediction errors.
+* Fixed-shape negative binomial models retain their numerical shape in automatic baselines. Bootstrap refits of `glmer.nb()` re-estimate the shape on each draw.
+* Unsupported subclasses of `lm` are rejected in the partial R2 helpers and as independent phyr baselines.
+* Likelihood-only phylolm bootstraps now check the simulation tree. Models with `input_error` or `model = "GC"` support likelihood R2 only.
+
 * `glm()` and `glmer()` fits with a factor response of three or more levels now treat every level after the first as success in residual and prediction R2, as in the fit itself. The levels were scored 0, 1, 2 and so on.
 * `partialR2()` and `partialR2adj()` stop unless both models were fitted by `lm()`. They returned wrong values for `lmer()` fits and nothing for `glm()` fits.
 * The automatic baseline of `lme4::glmer.nb()` fits is a `MASS::glm.nb()` fit that estimates its own shape, with a warning. It kept the shape of the full model, which gave larger values of likelihood R2.

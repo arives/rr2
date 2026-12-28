@@ -24,7 +24,10 @@ the estimated random effects, as for \code{lmer}.}
 
 \item{phy}{Phylogeny of class \code{phylo} used to fit \code{phylolm}
 models. Without it \code{R2()} skips their residual and prediction R2.
-A tree that does not reproduce the likelihood of a fit gives a warning.}
+A tree that does not reproduce the likelihood of a fit gives a warning.
+For \code{phylolm} fits with \code{model = "GC"} or \code{input_error}
+only likelihood R2 is available. rr2 treats a stored \code{input_error}
+expression conservatively because its original value may be unavailable.}
 }
 \value{
 A numeric prediction R2. A negative value means the full model
@@ -38,7 +41,7 @@ For full and reduced predictions on the response scale,
 \deqn{R^2_{pred} = 1 - var(y - \hat y_f)/var(y - \hat y_r).}
 With a constant intercept-only prediction the denominator is \eqn{var(y)}.
 For grouped binomial data, compare proportions with fitted probabilities.
-For \code{lm} and \code{glm}, omit zero-weight rows. Positive weights
+For \code{lm}, \code{glm} and \code{glmer}, omit zero-weight rows. Positive weights
 affect the fitted model and each retained row contributes one error.
 For zero-inflated phyr and \code{glmmTMB} models the predicted mean includes the probability
 of an extra zero. Non-Gaussian phyr models use fitted means.

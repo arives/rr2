@@ -50,7 +50,8 @@
 #' \deqn{S = \sigma_d^2 / (\sigma_x^2 + \sigma_b^2 + \sigma_d^2).}
 #' Here \eqn{\sigma_x^2} is the variance of the fixed linear predictor,
 #' including any offset, and \eqn{\sigma_b^2} is the random-effect variance.
-#' For \code{glmer} use the mean diagonal of \eqn{ZGZ^T}. For community
+#' For \code{glmer} use the mean diagonal of \eqn{ZGZ^T}. Exclude zero-weight
+#' rows and empty groups from all three variances. For community
 #' \code{pglmm} models, each variance is multiplied by the mean diagonal of
 #' its standardized covariance matrix and, for slopes, the mean squared
 #' covariate. Include the cross term for correlated intercepts and slopes.

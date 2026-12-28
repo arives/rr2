@@ -75,6 +75,9 @@
 #' @param phy Phylogeny of class \code{phylo} used to fit \code{phylolm}
 #'   models. Without it \code{R2()} skips their residual and prediction R2.
 #'   A tree that does not reproduce the likelihood of a fit gives a warning.
+#'   For \code{phylolm} fits with \code{model = "GC"} or \code{input_error}
+#'   only likelihood R2 is available. rr2 treats a stored \code{input_error}
+#'   expression conservatively because its original value may be unavailable.
 #' @param sigma2_d Distribution-specific variance used by \code{\link{R2_resid}}.
 #'   The default \code{"s2w"} uses working residuals. For binomial logit models
 #'   alternatives are \code{"NS"} and \code{"rNS"}, and for binomial probit

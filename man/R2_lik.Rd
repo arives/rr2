@@ -37,8 +37,16 @@ use the unscaled expression. For \code{MASS::glm.nb} the reduced fit
 estimates its own shape. For Gamma GLMs the common shape is estimated
 by maximum likelihood. Two \code{lme4::glmer.nb} fits can each use their
 own estimated shape. Their automatic baseline is a \code{MASS::glm.nb} fit
-that estimates its own shape, which rr2 reports with a warning. For \code{lm} and \code{glm}, \eqn{n} counts
-rows of positive weight, including one row per nonempty binomial group.
+that estimates its own shape, which rr2 reports with a warning.
+A \code{glmer} fit with a fixed negative binomial shape keeps that
+shape in its automatic baseline. Fixed shapes must agree numerically.
+rr2 identifies \code{glmer.nb} by the positive \code{nevals} attribute
+left by lme4's shape optimization. A saved fit without this marker is
+treated as fixed. Check \code{R2_diagnostics(mod)$reduced_model} for
+\code{"glm.nb"} (estimated) or \code{"glm"} (fixed).
+
+For \code{lm}, \code{glm} and \code{glmer}, \eqn{n} counts rows of
+positive weight, including one row per nonempty binomial group.
 
 For two-column binomial counts with additional weights, use the same
 groups and weights in both fits. Repeating a group and pooling its

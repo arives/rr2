@@ -33,7 +33,10 @@ models also support \code{"delta"}.}
 
 \item{phy}{Phylogeny of class \code{phylo} used to fit \code{phylolm}
 models. Without it \code{R2()} skips their residual and prediction R2.
-A tree that does not reproduce the likelihood of a fit gives a warning.}
+A tree that does not reproduce the likelihood of a fit gives a warning.
+For \code{phylolm} fits with \code{model = "GC"} or \code{input_error}
+only likelihood R2 is available. rr2 treats a stored \code{input_error}
+expression conservatively because its original value may be unavailable.}
 }
 \value{
 A numeric residual R2.
@@ -80,7 +83,8 @@ PGLMMs use the fraction
 \deqn{S = \sigma_d^2 / (\sigma_x^2 + \sigma_b^2 + \sigma_d^2).}
 Here \eqn{\sigma_x^2} is the variance of the fixed linear predictor,
 including any offset, and \eqn{\sigma_b^2} is the random-effect variance.
-For \code{glmer} use the mean diagonal of \eqn{ZGZ^T}. For community
+For \code{glmer} use the mean diagonal of \eqn{ZGZ^T}. Exclude zero-weight
+rows and empty groups from all three variances. For community
 \code{pglmm} models, each variance is multiplied by the mean diagonal of
 its standardized covariance matrix and, for slopes, the mean squared
 covariate. Include the cross term for correlated intercepts and slopes.
