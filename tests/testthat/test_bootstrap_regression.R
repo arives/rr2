@@ -102,3 +102,23 @@ test_that("automatic bootstrap cannot pool repeated groups into larger binomial 
   b <- R2_boot(m, nsim = 2, bootstrap = function(...) list(m, NULL))
   expect_equal(b$draws[1, ], R2(m))
 })
+
+test_that("glmer.nb re-estimates shape for both members of a bootstrap pair", {
+  set.seed(3)
+  d <- data.frame(x = rnorm(200), g = factor(rep(1:20, 10)), o = runif(200))
+  d$y <- rnbinom(200, mu = exp(d$o + 0.8 * d$x + rnorm(20, sd = 0.5)[d$g]), size = 1.5)
+  full <- function(d) lme4::glmer.nb(y ~ x + offset(o) + (1 | g), data = d)
+  reduced <- function(d) lme4::glmer.nb(y ~ offset(o) + (1 | g), data = d)
+  m <- full(d)
+  r <- reduced(d)
+  set.seed(8)
+  pair <- paired_refits(m, r, NULL)()
+  d$y <- simulate(m, seed = 8, re.form = NA)[[1]]
+  a <- full(d)
+  b <- reduced(d)
+  expect_false(isTRUE(all.equal(nb_theta(a), nb_theta(m))))
+  expect_equal(nb_theta(pair[[1]]), nb_theta(a), tolerance = 1e-5)
+  expect_equal(nb_theta(pair[[2]]), nb_theta(b), tolerance = 1e-5)
+  expect_equal(R2_lik(pair[[1]], pair[[2]]), R2_lik(a, b), tolerance = 1e-6)
+  expect_equal(R2_pred(pair[[1]], pair[[2]]), R2_pred(a, b), tolerance = 1e-6)
+})

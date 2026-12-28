@@ -124,6 +124,7 @@ response_generator.glmerMod <- function(m, phy = NULL) {
 #' @exportS3Method
 response_refitter.merMod <- function(m, phy = NULL) {
   if (!all(mer_keep(m))) stop("Remove zero-weight rows before bootstrapping mixed models.")
+  if (inherits(m, "glmerMod") && estimated_glmer_nb(m)) return(glmer_nb_refitter(m))
   size <- response_fraction(model.response(model.frame(m)))$size
   function(y) {
     if (!is.null(size)) {
@@ -131,6 +132,41 @@ response_refitter.merMod <- function(m, phy = NULL) {
       y <- cbind(k, size - k)
     }
     lme4::refit(as_lmer(m), newresp = y)
+  }
+}
+
+# refit() conditions on the original negative-binomial shape. Refit with
+# glmer.nb() instead, using the original fixed design (including transforms)
+# and the random terms evaluated on the retained rows of the model frame.
+glmer_nb_refitter <- function(m) {
+  frame <- model.frame(m)
+  attr(frame, "na.action") <- NULL
+  if (any(c(".rr2_y", ".rr2_X", ".rr2_w", ".rr2_o") %in% names(frame))) {
+    stop("Reserved bootstrap column name in data.")
+  }
+  f <- stats::formula(m, random.only = TRUE)
+  if (!all(all.vars(f[[3]]) %in% names(frame))) {
+    stop("Supply bootstrap for random terms unavailable in the glmer.nb model frame.")
+  }
+  f[[2]] <- quote(.rr2_y)
+  X <- model.matrix(m)
+  if (ncol(X)) frame$.rr2_X <- X
+  fixed <- if (ncol(X)) quote(0 + .rr2_X) else 0
+  f[[3]] <- call("+", fixed, f[[3]])
+  .rr2_w <- m@resp$weights
+  .rr2_o <- m@resp$offset
+  environment(f) <- list2env(list(.rr2_w = .rr2_w, .rr2_o = .rr2_o), parent = environment(f))
+  k <- lme4::getME(m, "devcomp")$dims[["nAGQ"]]
+  Zt <- lme4::getME(m, "Zt")
+  function(y) {
+    frame$.rr2_y <- y
+    fit <- lme4::glmer.nb(f, data = frame, weights = .rr2_w, offset = .rr2_o, nAGQ = k)
+    if (!identical(fit_rows(fit), fit_rows(m)) ||
+        !isTRUE(all.equal(lme4::getME(fit, "Zt"), Zt)) ||
+        !isTRUE(all.equal(as.numeric(model.matrix(fit)), as.numeric(X)))) {
+      stop("The glmer.nb design changed during refitting. Supply bootstrap.")
+    }
+    fit
   }
 }
 

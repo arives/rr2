@@ -157,6 +157,7 @@ test_that("the automatic glmer.nb baseline estimates its own theta with a warnin
   expect_warning(a <- R2_lik(m), "estimates its own theta")
   expect_equal(a, R2_lik(m, r))
   expect_lt(a, R2_lik(m, fixed))
+  expect_error(R2_boot(m, fixed, nsim = 2, resid = FALSE), "Estimate theta")
   expect_warning(expect_message(b <- R2(m), "R2_resid"), "estimates its own theta")
   expect_equal(b[["R2_pred"]], R2_pred(m, r))
   expect_no_warning(R2_lik(m, r))

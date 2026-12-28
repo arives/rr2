@@ -159,6 +159,10 @@ paired_refits <- function(mod, mod.r, phy) {
   if (length(binomial_group_weights(mod)) || length(binomial_group_weights(mod.r))) {
     stop("Supply bootstrap for repeated binomial groups with extra weights.")
   }
+  if (inherits(mod, "glmerMod") && estimated_glmer_nb(mod) &&
+      !is.null(mod.r) && !nb_estimated(mod.r)) {
+    stop("Estimate theta in both fits or supply bootstrap for a fixed-shape baseline.")
+  }
   generate <- response_generator(mod, phy)
   full <- response_refitter(mod, phy)
   if (is.null(mod.r)) return(function() list(full(generate()), NULL))
