@@ -46,25 +46,59 @@ Use a single function such as `R2_pred(full, reduced)`, or select
 measures with `R2(full, reduced, lik = FALSE)`. For `phylolm`, supply
 the phylogeny as `phy` for residual and prediction R².
 
-| Model | Likelihood | Residual | Prediction |
-|----|----|----|----|
-| `lm`, `lmer`, `lmerTest::lmer` | Yes | Yes | Yes |
-| `phylolm` | ML | Yes | Yes |
-| `glm`, `glmer` | Requires likelihood | Binomial, Poisson and Gamma | Yes |
-| `MASS::glm.nb` | Yes | Yes | Yes |
-| `nlme::lme` | ML | Yes | Yes |
-| `glmmTMB::glmmTMB` | ML | See below | Yes |
-| `gls` | ML | Phylogenetic | Yes |
-| `rr2::binaryPGLMM` | No | Yes | Yes |
-| `phyloglm` | Logistic only | No | No |
-| `phyr::pglmm`, `phyr::pglmm_compare` | ML | See below | Yes |
+For discrete responses, `R2_lik()` applies the Nagelkerke correction
+using the reduced log-likelihood. Continuous responses use the ordinary
+likelihood ratio transformation. See `?R2_lik`.
 
-For likelihood R², use `method = "ML"` with `gls` and `lme`, and
-`REML = FALSE` with `lmer`, `phylolm`, `glmmTMB` and `pglmm`. For
-`lmer`, rr2 refits restricted models by ML for likelihood R² only.
-Discrete responses use Ives’s Nagelkerke correction based on the reduced
-log-likelihood. Continuous responses use the ordinary likelihood ratio
-transformation. See `?R2_lik`.
+## Which R² measures are available?
+
+This table describes the development version of **rr2**. Check a
+specific fit with `R2_diagnostics(full, reduced)`. Omit `reduced` to
+check the automatic baseline. `R2()` reports which measures it skips and
+returns the available estimates.
+
+| Model and response | `R2_lik()` | `R2_resid()` | `R2_pred()` |
+|----|----|----|----|
+| `stats::lm()` | Yes | Yes | Yes |
+| `stats::glm()` or `lme4::glmer()`, binomial, Poisson or Gamma | Yes | Yes | Yes |
+| Other likelihood-based `glm()` or `glmer()` fits | Yes | No | Yes |
+| Quasi-likelihood `glm()` | No | No | Yes |
+| `MASS::glm.nb()` | Yes | Yes | Yes |
+| `lme4::lmer()` or `lmerTest::lmer()` | ML refit | Yes | Yes |
+| `nlme::lme()` | ML | Yes | Yes |
+| `nlme::gls()`, phylogenetic covariance | ML | Tree required | Yes |
+| `nlme::gls()`, other covariance | ML | No | Yes |
+| `phylolm::phylolm()` | ML | Supply `phy` | Supply `phy` |
+| `phylolm::phyloglm()`, logistic | Yes | No | No |
+| `phylolm::phyloglm()`, Poisson GEE | No | No | No |
+| `rr2::binaryPGLMM()` | No | Yes | Yes |
+| `glmmTMB`, Gaussian | ML | Identity link | Yes |
+| `glmmTMB`, binomial, Poisson, negative binomial, Gamma, beta or beta-binomial | ML | Yes | Yes |
+| `glmmTMB`, zero-inflated discrete response | ML | Constant ZI | Yes |
+| `glmmTMB`, zero-inflated continuous response | ML | No | Yes |
+| `phyr`, Gaussian | ML | Yes | Yes |
+| `phyr`, binomial, Poisson, negative binomial or Gamma | Laplace | Yes | Yes |
+| `phyr`, beta or beta-binomial | Laplace + `mod.r` | Yes | Yes |
+| `phyr`, zero-inflated binomial, Poisson or negative binomial | Laplace + `mod.r` | Constant ZI | Yes |
+| `phyr`, known sampling variances (`samp_var`) | ML + `mod.r` | No | Yes |
+
+- **ML** means maximum likelihood for both fits. Use `method = "ML"` for
+  `gls()` and `lme()` and `REML = FALSE` for `phylolm()`, `glmmTMB()`
+  and `phyr`. For `lmer()`, rr2 refits REML models by ML for likelihood
+  R² only. Use converged `glmmTMB` fits without priors for likelihood
+  R².
+- **Tree required** means the fitted GLS covariance must correspond to a
+  tree. The tree is part of the `gls()` fit. Only `phylolm()` needs a
+  separate `phy` argument.
+- **Constant ZI** means the zero-inflation probability is constant
+  within each model. Prediction R² uses the overall mean, including
+  extra zeros.
+- **phyr** covers `pglmm()` and `pglmm_compare()` where the family is
+  supported. Non-Gaussian likelihood R² requires `method = "Laplace"`.
+  Bayesian and PQL fits have no likelihood R².
+- **`mod.r`** means you must supply a reduced fit for likelihood R². In
+  those rows, a varying offset also requires a reduced fit for
+  prediction and, where available, residual R².
 
 ## Mixed models and generalized regressions
 
