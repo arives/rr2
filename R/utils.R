@@ -63,7 +63,7 @@ partialR2adj <- function(mod, df.f = stats::df.residual(mod),
 # The residual sum of squares is only meaningful here for lm fits. A glm
 # also inherits from lm, and mixed models have several variance components.
 check_lm_pair <- function(mod, mod.r) {
-  ok <- function(m) inherits(m, "lm") && !inherits(m, c("glm", "mlm"))
+  ok <- function(m) fit_type(m) == "lm"
   if (!ok(mod) || !ok(mod.r)) {
     stop("mod and mod.r must be fitted by lm(). Use R2_resid() for other models.")
   }

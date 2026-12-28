@@ -86,12 +86,12 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
                          gaussian.pred = "tip_rm", strict = FALSE) {
   mod <- as_lmer(mod)
   mod.r <- as_lmer(mod.r)
+  validate_pair(mod, mod.r)
   problems <- measure_problems(mod, mod.r, phy)
   for (reason in unique(problems[requested & !is.na(problems)])) {
     if (strict) stop(reason)
     message(reason)
   }
-  validate_pair(mod, mod.r)
   use <- requested & is.na(problems)
   out <- stats::setNames(rep(NA_real_, 3), names(problems))
   if (!any(use)) return(out[use])

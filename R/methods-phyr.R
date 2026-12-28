@@ -178,7 +178,7 @@ validate_pair.pglmm <- function(mod, mod.r) {
     y <- pglmm_response(mod.r)
     w <- if (trials) pglmm_size(mod.r) else mod.r$prior.weights
     rows <- rownames(mod.r$X)
-  } else if (inherits(mod.r, "lm")) {
+  } else if (fit_type(mod.r) %in% c("lm", "glm", "negbin")) {
     fam <- family(mod.r)$family
     if (grepl("^Negative Binomial", fam)) fam <- "nbinomial"
     link <- family(mod.r)$link
@@ -186,7 +186,7 @@ validate_pair.pglmm <- function(mod, mod.r) {
     w <- if (inherits(mod.r, "glm")) mod.r$prior.weights else mod.r$weights
     rows <- rownames(model.frame(mod.r))
   } else {
-    stop("mod.r must be a pglmm, pglmm_compare, lm or glm model.")
+    stop("mod.r must be a pglmm, pglmm_compare, lm, glm or glm.nb model.")
   }
   if (tolower(fam) != tolower(mod$family) || link != pglmm_link(mod)) {
     stop("mod and mod.r must have the same family and link.")
