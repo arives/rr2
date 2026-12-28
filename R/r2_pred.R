@@ -29,7 +29,15 @@
 #' For \code{phylolm}, \code{gls} and Gaussian phyr models with
 #' \code{gaussian.pred = "tip_rm"}, each residual is predicted conditionally
 #' on the others using the fitted covariance matrix. The parameters are
-#' estimated from the full data. For \code{phylolm} the covariance includes
+#' estimated from the full data. For Gaussian community models the predicted
+#' response includes the fixed effects and any offset as well as the predicted
+#' residual. For older phyr fits storing the precision matrix, rr2 computes
+#' the errors directly to avoid using residuals as response predictions.
+#' \code{phyr::pglmm_predicted_values()} itself defaults to \code{"nearest_node"}.
+#' Specify the same method when comparing results. Squared correlation of
+#' observed and predicted values generally differs from prediction R2.
+#'
+#' For \code{phylolm} the covariance includes
 #' the shared root edge, OU tip multipliers and independent measurement
 #' variance when present. Use independent validation to assess
 #' prediction for new sites or species.

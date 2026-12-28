@@ -24,6 +24,10 @@
 #' @details This is a parametric bootstrap conditional on the fitted design.
 #'   Mixed models draw new random effects. Each replicate re-estimates the
 #'   full and reduced parameters, including any automatic baseline.
+#'   Automatic refits retain each model's ML or REML setting. The same
+#'   likelihood checks as in \code{\link{R2_lik}} apply to the original
+#'   comparison and every replicate. Measures unavailable in the original
+#'   comparison are omitted from the bootstrap.
 #'   Percentile intervals are approximate and can have poor coverage near a
 #'   boundary. Inspect failures and warnings before interpreting them.
 #'   Use many replicates for inference. The example uses few for speed.

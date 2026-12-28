@@ -107,10 +107,15 @@ can be close to zero even when the site variance changes substantially.
 
 ## Change the prediction question
 
-The default `"tip_rm"` uses the other observations to predict a focal
-residual. With `"nearest_node"` the calculation uses fitted values
-conditional on estimated random effects. Compare the prediction columns
-while holding the three baselines fixed.
+The rr2 default `"tip_rm"` predicts each residual from the others, then
+adds it to the fixed-effects prediction (and any offset). The parameters
+are estimated once using all observations. With `"nearest_node"` the
+calculation uses fitted values conditional on estimated random effects.
+
+The default in `phyr::pglmm_predicted_values()` is `"nearest_node"`.
+When checking rr2 against a plot of observations and predictions, specify
+the same method in both packages. A strong correlation can coexist with
+large prediction errors if, for example, predictions vary too little.
 
 ```{r predictions}
 conditional <- R2_compare(full, baselines, lik = FALSE, resid = FALSE,

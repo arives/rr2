@@ -29,8 +29,21 @@
 #' are interchangeable when there are no additional weights.
 #'
 #' Use \code{method = "ML"} for \code{gls} and \code{lme}, and \code{REML = FALSE}
-#' for \code{phylolm} and \code{lmer}. Restricted \code{lmer} fits are
-#' refitted by maximum likelihood for this measure only. A quasi-likelihood
+#' for \code{phylolm}, \code{glmmTMB}, \code{lmer} and phyr. Check both
+#' models. Changing the fixed effects changes the restricted likelihood's
+#' reference, so a ratio of restricted likelihoods can produce a misleading
+#' negative value. Even with the same fixed effects this measure uses ML.
+#'
+#' For \code{lmer} (including \code{lmerTest}), rr2 warns and calls
+#' \code{lme4::refitML} on each restricted fit for this measure only.
+#' Residual and prediction R2 still use the supplied fits. For other
+#' supported REML models, \code{R2_lik()} stops and \code{\link{R2}()}
+#' skips likelihood R2 with a message. Fit both models by ML yourself
+#' to use the same estimates for all three measures.
+#'
+#' For nested models fitted by ML, a materially negative likelihood R2
+#' warrants checking model nesting, convergence and comparability of the
+#' likelihoods. Non-nested models can give negative values. A quasi-likelihood
 #' GLM or \code{phyloglm(method = "poisson_GEE")} has no likelihood R2.
 #' For logistic \code{phyloglm} fits at the upper alpha bound, rr2 uses
 #' an independent binomial GLM for that fit and warns.

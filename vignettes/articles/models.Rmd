@@ -17,14 +17,21 @@ cat(readme[start:(end - 1)], sep = "\n")
 
 A restricted likelihood depends on the fixed-effects design. Even when
 the full model uses ML, a reduced GLS fit made with the default REML
-setting prevents a likelihood comparison.
+setting prevents a likelihood comparison. Comparing restricted likelihoods
+across different fixed effects can even produce a negative likelihood R²
+for nested models.
+
+Check both fitting methods and the reason reported in `lik_status`.
+When likelihood R² is unavailable, `R2_lik()` stops, `R2()` skips it
+with a message, and `R2_compare()` puts `NA` in that cell. `R2_boot()`
+uses the same checks for the original fits and each pair of refits.
 
 ```{r restricted}
 library(rr2)
 full <- nlme::gls(mpg ~ wt + hp, data = mtcars, method = "ML")
 reduced <- nlme::gls(mpg ~ wt, data = mtcars)
 status <- R2_diagnostics(full, reduced)
-status[c("lik_status", "resid_status", "pred_status")]
+status[c("method", "reduced_method", "lik_status")]
 ```
 
 Refit the reduced model by ML to enable likelihood R². The residual

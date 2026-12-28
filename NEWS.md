@@ -1,5 +1,8 @@
 # rr2 (development version)
 
+* Fixed likelihood comparisons when a fitted model stores REML as a numeric flag. Both models are checked. Non-Gaussian phyr diagnostics now identify restricted fits alongside their estimation method.
+* Bootstrap refits preserve the original ML or REML setting even if the variable used in the fitting call changes.
+* Corrected prediction R2 with legacy Gaussian phyr fits that store the precision matrix. The default `tip_rm` includes fixed effects, and `nearest_node` uses conditional fitted values for crossed random effects.
 * Added support for `glmmTMB` fits, including random slopes, dispersion models and zero-inflated counts. Prediction R2 uses the overall response mean. Residual R2 for zero-inflated models requires a discrete family with constant zero inflation.
 * Added `nlme::lme()` comparisons with nested random effects, variance functions and residual correlation. Use ML for likelihood R2.
 * Added standalone `MASS::glm.nb()` comparisons and Gamma residual R2 for GLMs and `glmer()` fits. Negative binomial baselines and bootstrap refits estimate their own shape.

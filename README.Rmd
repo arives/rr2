@@ -87,8 +87,11 @@ the available estimates.
 
 - **ML** means maximum likelihood for both fits. Use `method = "ML"`
   for `gls()` and `lme()` and `REML = FALSE` for `phylolm()`, `glmmTMB()`
-  and `phyr`. For `lmer()`, rr2 refits REML models by ML for likelihood
-  R² only. Use converged `glmmTMB` fits without priors for likelihood R².
+  and `phyr`. If either fit uses REML, `R2_lik()` stops and `R2()`
+  skips likelihood R². Use converged `glmmTMB` fits without priors.
+- **ML refit** applies to `lmer()` from lme4 or lmerTest. rr2 warns and
+  refits each REML model with `lme4::refitML()` for likelihood R² only.
+  Fit both models with `REML = FALSE` to use ML for all three measures.
 - **Tree required** means the fitted GLS covariance must correspond to a
   tree. The tree is part of the `gls()` fit. Only `phylolm()` needs a
   separate `phy` argument.
@@ -237,9 +240,11 @@ the partial residual R² for temperature is close to zero.
   supply a reduced model for likelihood R² or when the offset varies.
 - For fits with `samp_var`, use `phyr::pglmm_heterogeneity(mod)` to
   summarize heterogeneity. Residual R² is unavailable for these models.
-- Gaussian predictions default to `gaussian.pred = "tip_rm"`, predicting
-  each residual from the others. For fitted values conditional on random
-  effects use `gaussian.pred = "nearest_node"`. Non-Gaussian models use
+- For Gaussian models, rr2 defaults to `gaussian.pred = "tip_rm"`. It
+  adds each residual predicted from the others to the fixed effects and
+  any offset. To match the default conditional fitted values from
+  `phyr::pglmm_predicted_values()`, set `gaussian.pred = "nearest_node"`
+  in rr2. Non-Gaussian models use
   fitted response means. Assess generalization to new sites or species with
   independent validation.
 
