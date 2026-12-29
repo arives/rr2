@@ -27,6 +27,8 @@ navbar:
       menu:
       - text: Choosing a baseline and estimating uncertainty
         href: articles/rr2.html
+      - text: Comparing regression models on simulated data
+        href: articles/simulation.html
       - text: Comparing phylogenetic models
         href: articles/phylogeny.html
       - text: Separating site and species effects

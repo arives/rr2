@@ -1,13 +1,19 @@
 # Checks and calculations shared by all model classes ----
 
+# Return indices into source in the order requested by target.
+row_index <- function(target, source, error) {
+  idx <- match(target, source)
+  if (length(target) != length(source) || anyNA(idx) || anyDuplicated(idx)) stop(error)
+  idx
+}
+
 check_comparison <- function(mod, mod.r) {
   a <- comparison_data(mod)
   b <- comparison_data(mod.r)
   if (length(a$y) != length(b$y)) stop("mod and mod.r must use the same observations.")
   idx <- seq_along(a$y)
   if (!is.null(a$rows) && !is.null(b$rows)) {
-    idx <- match(a$rows, b$rows)
-    if (anyNA(idx) || anyDuplicated(idx)) stop("mod and mod.r must use the same observations.")
+    idx <- row_index(a$rows, b$rows, "mod and mod.r must use the same observations.")
   }
   if (!isTRUE(all.equal(a$y, b$y[idx], tolerance = 1e-12))) {
     stop("mod and mod.r must have the same response.")
@@ -17,7 +23,7 @@ check_comparison <- function(mod, mod.r) {
   if (!inherits(mod, c("gls", "lme")) && !isTRUE(all.equal(a$w, b$w[idx], tolerance = 1e-12))) {
     stop("mod and mod.r must have the same weights or numbers of trials.")
   }
-  invisible(NULL)
+  invisible(idx)
 }
 
 # In a two-column binomial fit, weights multiply each group's log mass.
@@ -57,6 +63,9 @@ measure_problems <- function(mod, mod.r, phy = NULL) {
     lik <- "R2_lik requires the same binomial grouping and group weights in both fits."
   }
   resid <- resid_problem(mod, mod.r, phy)
+  weights <- tmb_weight_problem(mod, mod.r)
+  if (is.null(lik)) lik <- weights
+  if (is.null(resid)) resid <- weights
   pred <- pred_problem(mod, mod.r, phy)
   if (is.null(mod.r)) {
     kind <- baseline_kind(mod)
@@ -76,7 +85,10 @@ measure_problems <- function(mod, mod.r, phy = NULL) {
 automatic_baseline <- function(mod, use) {
   if (baseline_kind(mod) %in% c("constant", "required") || baseline_implicit(mod, use)) return(NULL)
   r <- null_model(mod)
-  if (use[1] && !is.null(lik_problem(r))) stop("Automatic baseline failed. Supply mod.r.")
+  if (use[1] || inherits(r, "glmmTMB")) {
+    problem <- lik_problem(r)
+    if (!is.null(problem)) stop(problem)
+  }
   r
 }
 
@@ -92,7 +104,7 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
     if (strict) stop(reason)
     message(reason)
   }
-  use <- requested & is.na(problems)
+  use <- is.na(problems) & requested
   if (any(use)) warn_conditional_shape(mod, mod.r)
   out <- stats::setNames(rep(NA_real_, 3), names(problems))
   if (!any(use)) return(out[use])
@@ -100,10 +112,24 @@ calculate_r2 <- function(mod, mod.r, requested, phy = NULL, sigma2_d = "s2w",
     stop("The delta approximation is unavailable for this model.")
   }
   if (any(use[2:3])) for (m in list(mod, mod.r)) check_fitted_tree(m, phy)
-  if (is.null(mod.r)) mod.r <- automatic_baseline(mod, use)
-  if (use[1]) out[1] <- lik_r2(mod, mod.r)
-  if (use[2]) out[2] <- resid_r2(mod, mod.r, phy, sigma2_d)
-  if (use[3]) out[3] <- pred_r2(mod, mod.r, phy, gaussian.pred)
+  if (is.null(mod.r)) {
+    mod.r <- tryCatch(automatic_baseline(mod, use), error = identity)
+    if (inherits(mod.r, "error")) {
+      # Keep only scores that need no fitted baseline, even when another
+      # requested score needs an estimated dispersion.
+      implicit <- vapply(seq_along(use), function(i) {
+        use[i] && baseline_implicit(mod, seq_along(use) == i)
+      }, logical(1))
+      if (strict || !any(implicit)) stop(mod.r)
+      message("Skipping ", paste(names(use)[use & !implicit], collapse = ", "),
+              ". Automatic baseline failed. ", conditionMessage(mod.r))
+      use <- use & implicit
+      mod.r <- NULL
+    }
+  }
+  if (use[["R2_lik"]]) out["R2_lik"] <- lik_r2(mod, mod.r)
+  if (use[["R2_resid"]]) out["R2_resid"] <- resid_r2(mod, mod.r, phy, sigma2_d)
+  if (use[["R2_pred"]]) out["R2_pred"] <- pred_r2(mod, mod.r, phy, gaussian.pred)
   out[use]
 }
 

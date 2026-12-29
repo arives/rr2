@@ -34,7 +34,17 @@ is_reml_fit.glmmTMB <- function(m) isTRUE(as.logical(m$modelInfo$REML))
 #' @exportS3Method
 fit_method.glmmTMB <- function(m) {
   if (is_reml_fit(m)) return("REML")
-  if (ncol(glmmTMB::getME(m, "Z"))) "Laplace" else "ML"
+  design <- m$obj$env$data
+  has_random <- function(z) !is.null(z) && ncol(z) > 0
+  if (any(vapply(design[c("Z", "Zzi", "Zdisp")], has_random, logical(1)))) "Laplace" else "ML"
+}
+
+# Gaussian lm/glm weights are precisions. glmmTMB weights multiply log densities.
+tmb_weight_problem <- function(mod, mod.r) {
+  if (inherits(mod, "glmmTMB") && inherits(mod.r, "lm") &&
+      tmb_family(mod) == "gaussian" && any(comparison_data(mod)$w != 1)) {
+    "For weighted Gaussian likelihood and residual R2 use a glmmTMB baseline. lm and glm use precision weights."
+  }
 }
 
 # Inspect the specification even if a fitted slope happens to be zero.

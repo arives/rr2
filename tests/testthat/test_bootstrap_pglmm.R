@@ -1,5 +1,5 @@
 test_that("paired phyr refits agree with the models fitted to one simulated response", {
-  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  skip_if_not(has_phyr_simulation())
   set.seed(81)
   d <- data.frame(x = rnorm(80), s = factor(rep(1:10, 8)))
   d$y <- d$x + rnorm(10)[d$s] + rnorm(80)
@@ -14,7 +14,7 @@ test_that("paired phyr refits agree with the models fitted to one simulated resp
 })
 
 test_that("phylogenetic simulation and refitting follow the fitted tip order", {
-  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  skip_if_not(has_phyr_simulation())
   set.seed(19)
   phy <- ape::rtree(40)
   d <- data.frame(x = rnorm(40), row.names = sample(phy$tip.label))
@@ -31,7 +31,7 @@ test_that("phylogenetic simulation and refitting follow the fitted tip order", {
 })
 
 test_that("phylogenetic GLMM bootstrap respects trial encodings and omitted rows", {
-  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  skip_if_not(has_phyr_simulation())
   set.seed(18)
   d <- data.frame(s = factor(rep(1:12, 8)), x = rnorm(96), n = rep(4:7, 24))
   d$k <- rbinom(96, d$n, plogis(d$x + rnorm(12)[d$s]))
@@ -47,7 +47,7 @@ test_that("phylogenetic GLMM bootstrap respects trial encodings and omitted rows
 })
 
 test_that("automatic phyr bootstrap requires an identifiable design and simulator", {
-  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  skip_if_not(has_phyr_simulation())
   d <- family_example()
   m <- suppressMessages(phyr::pglmm(counts ~ x + (1 | site), d, family = "poisson",
                                     add.obs.re = FALSE, REML = FALSE))
@@ -73,7 +73,7 @@ test_that("automatic phyr bootstrap requires an identifiable design and simulato
 
 test_that("known sampling variances are preserved in both refits", {
   skip_if_not("samp_var" %in% names(formals(phyr::pglmm)))
-  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  skip_if_not(has_phyr_simulation())
   d <- family_example()
   d$vi <- runif(nrow(d), 0.05, 0.2)
   d$y <- d$x + rnorm(20)[d$site] + rnorm(nrow(d), sd = sqrt(d$vi + 0.3))
@@ -87,7 +87,7 @@ test_that("known sampling variances are preserved in both refits", {
 })
 
 test_that("bootstrap forwards the beta residual scale to both refits", {
-  skip_if_not(utils::packageVersion("phyr") >= "1.9.9")
+  skip_if_not(has_phyr_simulation())
   d <- family_example()
   m <- phyr::pglmm(b ~ x + (1 | site), d, family = "beta", REML = FALSE)
   r <- phyr::pglmm(b ~ 1 + (1 | site), d, family = "beta", REML = FALSE)

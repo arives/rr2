@@ -137,3 +137,48 @@ test_that("glmmTMB checks the requested family, link and likelihood method", {
   m$modelInfo$family <- inverse.gaussian()
   expect_error(R2(m), "Unsupported glmmTMB family")
 })
+
+test_that("Gaussian precision and likelihood weights only support prediction together", {
+  skip_if_not_installed("glmmTMB")
+  for (w in list(rep(2, 32), mtcars$cyl)) {
+    d <- transform(mtcars, weight = w)
+    m <- glmmTMB::glmmTMB(mpg ~ wt, data = d, weights = weight)
+    for (r in list(lm(mpg ~ wt, d, weights = weight), glm(mpg ~ wt, data = d, weights = weight))) {
+      expect_error(R2_lik(m, r), "precision weights")
+      expect_error(R2_resid(m, r), "precision weights")
+      expect_match(R2_diagnostics(m, r)$lik_status, "precision weights")
+      expect_message(a <- R2_compare(m, list(same = r)), "precision weights")
+      expect_true(is.na(a$R2_lik) && is.na(a$R2_resid))
+      expect_equal(a$R2_pred, 0, tolerance = 1e-5)
+    }
+    expect_equal(R2(m), R2(m, update(m, . ~ 1)), tolerance = 1e-5)
+  }
+})
+
+test_that("diagnostics include random effects in zero inflation", {
+  skip_if_not_installed("glmmTMB")
+  set.seed(49)
+  d <- data.frame(g = factor(rep(1:30, each = 20)), x = rnorm(600))
+  d$y <- rpois(600, exp(.5 + d$x * .3)) * rbinom(600, 1, plogis(rnorm(30, sd = 2)[d$g]))
+  m <- glmmTMB::glmmTMB(y ~ x, ziformula = ~ 1 + (1 | g), data = d, family = poisson())
+  expect_equal(R2_diagnostics(m)$method, "Laplace")
+})
+
+test_that("a failed automatic likelihood baseline retains implicit scores", {
+  skip_if_not_installed("glmmTMB")
+  m <- glmmTMB::glmmTMB(cyl ~ wt, data = mtcars, family = poisson())
+  failed <- null_model(m)
+  failed$sdr$pdHess <- FALSE
+  score <- calculate_r2
+  baseline <- automatic_baseline
+  environment(baseline) <- list2env(list(null_model = function(mod) failed), parent = environment(baseline))
+  environment(score) <- list2env(list(automatic_baseline = baseline), parent = environment(score))
+  expect_message(ans <- score(m, NULL, rep(TRUE, 3)), "Hessian")
+  expect_equal(ans, R2(m, lik = FALSE))
+  expect_error(score(m, NULL, c(TRUE, FALSE, FALSE), strict = TRUE), "Hessian")
+  gaussian_fit <- glmmTMB::glmmTMB(mpg ~ wt, data = mtcars)
+  failed <- null_model(gaussian_fit)
+  failed$sdr$pdHess <- FALSE
+  expect_message(pred <- score(gaussian_fit, NULL, rep(TRUE, 3)), "R2_lik, R2_resid")
+  expect_equal(pred, c(R2_pred = R2_pred(gaussian_fit)))
+})

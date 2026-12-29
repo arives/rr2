@@ -145,3 +145,28 @@ test_that("lmer fits with zero-weight rows are rejected in both positions", {
   r <- lm(Reaction ~ 1, d, weights = w)
   expect_equal(R2(clean, r), R2(clean))
 })
+
+test_that("measure flags must be individual logical values", {
+  m <- lm(mpg ~ wt, mtcars)
+  for (flag in list(c(TRUE, TRUE), NA, NULL, "invalid")) {
+    expect_error(R2(m, lik = flag), "TRUE or FALSE")
+    expect_error(R2(m, resid = flag), "TRUE or FALSE")
+    expect_error(R2(m, pred = flag), "TRUE or FALSE")
+  }
+})
+
+test_that("Gaussian glm likelihood excludes zero-weight rows", {
+  d <- transform(mtcars, w = cyl)
+  d$w[2] <- 0
+  m <- glm(mpg ~ wt, data = d, weights = w)
+  expect_equal(R2_lik(m), R2_lik(update(m, data = d[-2, ])))
+  expect_equal(R2_lik(m), R2_lik(lm(mpg ~ wt, data = d, weights = w)))
+})
+
+test_that("phyr checks retained rows of independent baselines", {
+  d <- community_example()$data
+  m <- suppressMessages(phyr::pglmm(g ~ x + (1 | site), d, REML = FALSE))
+  extra <- rbind(transform(d, w = 1), transform(d[1, ], w = 0))
+  r <- lm(g ~ 1, data = extra[nrow(extra):1, ], weights = w)
+  expect_equal(R2(m, r), R2(m, lm(g ~ 1, d)))
+})

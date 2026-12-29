@@ -33,6 +33,7 @@ isolates the contribution of days given the subject intercepts.
 
 ## Explore the examples
 
+- [Simulated examples](articles/simulation.html) compare fixed effects, random effects and phylogeny.
 - [Phylogenetic regression](articles/phylogeny.html) compares two models
   of flower size with identical fixed effects and different error structures.
 - [Community models](articles/community.html) shows why a site-level

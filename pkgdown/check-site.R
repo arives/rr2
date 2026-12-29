@@ -1,7 +1,8 @@
 # pkgdown can finish building a reference page containing a failed example.
 local({
   pages <- list.files("docs", pattern = "\\.html$", recursive = TRUE, full.names = TRUE)
-  required <- c("docs/index.html", "docs/reference/index.html", "docs/articles/models.html")
+  required <- c("docs/index.html", "docs/reference/index.html", "docs/articles/models.html",
+                "docs/articles/simulation.html")
   stopifnot(all(required %in% pages))
   for (file in pages) {
     page <- xml2::read_html(file)

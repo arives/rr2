@@ -105,6 +105,10 @@ family, link, conditional offset and weights. It drops random effects
 and predictors from all components, retaining offsets, an intercept for
 zero inflation when present and constant dispersion unless offset.
 Supply a reduced fit to retain specific predictors or random effects.
+When Gaussian weights differ from one on retained rows, use a
+\code{glmmTMB} baseline for likelihood and residual R2. Gaussian
+\code{lm} and \code{glm} use precision weights, whereas \code{glmmTMB}
+weights log densities. Prediction R2 remains available across these fits.
 Supported families are Gaussian, binomial, Poisson, Gamma, beta,
 beta-binomial and negative binomial (\code{nbinom1}, \code{nbinom2}
 and \code{nbinom12}). See \code{\link{R2_resid}} for restrictions.

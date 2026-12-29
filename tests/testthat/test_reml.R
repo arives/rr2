@@ -110,7 +110,7 @@ test_that("bootstrap refits preserve the fitted method when the call used a vari
 
 test_that("bootstrap preserves REML flags from phyr and glmmTMB fits", {
   d <- lme4::sleepstudy
-  if (utils::packageVersion("phyr") >= "1.9.9") {
+  if (has_phyr_simulation()) {
     restricted <- FALSE
     m <- phyr::pglmm(Reaction ~ Days + (1 | Subject), d, REML = restricted)
     restricted <- TRUE

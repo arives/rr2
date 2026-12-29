@@ -1,5 +1,16 @@
 # rr2::binaryPGLMM() ----
 
+# ape fits share this class but lack the observed response and tree.
+#' @exportS3Method
+validate_pair.binaryPGLMM <- function(mod, mod.r) {
+  for (m in list(mod, mod.r)) {
+    if (inherits(m, "binaryPGLMM") && (is.null(m$y) || is.null(m$phy))) {
+      stop("Fit the model with rr2::binaryPGLMM() to retain the response and tree.")
+    }
+  }
+  validate_pair.default(mod, mod.r)
+}
+
 #' @exportS3Method
 comparison_data.binaryPGLMM <- function(m) tip_data(m)
 #' @exportS3Method

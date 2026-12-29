@@ -122,3 +122,19 @@ test_that("glmer.nb re-estimates shape for both members of a bootstrap pair", {
   expect_equal(R2_lik(pair[[1]], pair[[2]]), R2_lik(a, b), tolerance = 1e-6)
   expect_equal(R2_pred(pair[[1]], pair[[2]]), R2_pred(a, b), tolerance = 1e-6)
 })
+
+test_that("Gamma simulations use the common likelihood shape on retained rows", {
+  d <- transform(mtcars, w = rep(c(1, 10), 16))
+  d$w[2] <- 0
+  m <- glm(mpg ~ wt, data = d, family = Gamma("log"), weights = w)
+  mu <- fitted(m)[-2]
+  d <- d[-2, ]
+  ll <- function(a) sum(d$w * dgamma(d$mpg, shape = a, rate = a / mu, log = TRUE))
+  a <- optimize(ll, c(1, 1000), maximum = TRUE, tol = 1e-9)$maximum
+  set.seed(88)
+  y <- rgamma(nrow(d), shape = a, rate = a / mu)
+  set.seed(88)
+  expect_equal(response_generator(m)(), y, tolerance = 1e-6)
+  clean <- glm(mpg ~ wt, data = d, family = Gamma("log"), weights = w)
+  expect_equal(R2_boot(m, nsim = 3, seed = 88)$draws, R2_boot(clean, nsim = 3, seed = 88)$draws)
+})

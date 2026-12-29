@@ -25,7 +25,10 @@ This list describes the changes since version 1.1.1 on CRAN.
 * Partial residual R2 of `glm()` fits to grouped binomial data no longer multiplies the residuals of the reduced model by the numbers of trials.
 * Residual R2 supports the complementary log-log link. It was treated as a probit link.
 * A factor response with three or more levels is scored as in the fit itself, with every level after the first as success.
-* Rows with zero weight and empty binomial groups are excluded from all three measures.
+* For lm, glm and glmer, scores use positive-weight rows and nonempty binomial groups. Gaussian GLM likelihood and Gamma GLM simulation now exclude zero-weight rows.
+* Gamma GLM bootstrap simulations use the common shape estimated by the weighted likelihood.
+* Weighted Gaussian glmmTMB comparisons with lm or glm support prediction only. Use a glmmTMB baseline for all three measures.
+* A failed automatic glmmTMB likelihood baseline no longer prevents measures that can use a constant baseline without fitting it.
 * `sigma2_d = "NS"` and `"rNS"` give an error for Poisson models. They were ignored.
 
 ### Phylogenetic models
@@ -72,6 +75,7 @@ This list describes the changes since version 1.1.1 on CRAN.
 * `R2()` works with development versions of phyr, which changed the class and components of `pglmm_compare()` fits.
 * `R2()` skips residual and prediction R2 with a message when `phy` is missing for a `phylolm()` fit, or when the family has no residual R2. It stopped with an error.
 * Current `lmerTest` fits work as full and reduced models.
+* `binaryPGLMM()` rejects offsets and reports failed variance optimization. Use the rr2 fitter to retain the response and tree.
 * `binaryPGLMM()` checks the tip labels and handles extreme starting values without overflow.
 * When `phyloglm()` falls back to an independent model, the reduced model keeps its own order of the tips.
 * `partialR2adj(full, reduced)` works without naming `mod.r`.

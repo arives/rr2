@@ -7,10 +7,10 @@ output: rmarkdown::html_document
 ```{r availability, echo=FALSE, results='asis'}
 # Keep the matrix and its interpretation identical to the GitHub README.
 readme <- readLines("../../README.Rmd", encoding = "UTF-8")
-start <- match("## Which R² measures are available?", readme)
-end <- match("## Mixed models and generalized regressions", readme)
+start <- match("<!-- support-start -->", readme)
+end <- match("<!-- support-end -->", readme)
 stopifnot(start < end)
-cat(readme[start:(end - 1)], sep = "\n")
+cat(readme[(start + 1):(end - 1)], sep = "\n")
 ```
 
 ## Check both models before comparing them

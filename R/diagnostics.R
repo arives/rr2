@@ -31,6 +31,6 @@ R2_diagnostics <- function(mod, mod.r = NULL, phy = NULL) {
   data.frame(n = length(comparison_data(mod)$y), model = class(mod)[1], method = fit_method(mod),
              baseline = if (is.null(mod.r)) "automatic" else "supplied",
              reduced_model = reduced, reduced_method = method,
-             lik_status = problems[[1]], resid_status = problems[[2]],
-             pred_status = problems[[3]], stringsAsFactors = FALSE)
+             lik_status = problems[["R2_lik"]], resid_status = problems[["R2_resid"]],
+             pred_status = problems[["R2_pred"]], stringsAsFactors = FALSE)
 }

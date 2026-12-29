@@ -81,6 +81,10 @@
 #' and predictors from all components, retaining offsets, an intercept for
 #' zero inflation when present and constant dispersion unless offset.
 #' Supply a reduced fit to retain specific predictors or random effects.
+#' When Gaussian weights differ from one on retained rows, use a
+#' \code{glmmTMB} baseline for likelihood and residual R2. Gaussian
+#' \code{lm} and \code{glm} use precision weights, whereas \code{glmmTMB}
+#' weights log densities. Prediction R2 remains available across these fits.
 #' Supported families are Gaussian, binomial, Poisson, Gamma, beta,
 #' beta-binomial and negative binomial (\code{nbinom1}, \code{nbinom2}
 #' and \code{nbinom12}). See \code{\link{R2_resid}} for restrictions.
@@ -141,7 +145,12 @@
 
 R2 <- function(mod = NULL, mod.r = NULL, phy = NULL, sigma2_d = c("s2w", "NS", "rNS", "delta"),
     lik = TRUE, resid = TRUE, pred = TRUE, ...) {
-  requested <- as.logical(c(lik, resid, pred))
+  flags <- list(lik, resid, pred)
+  valid <- function(x) length(x) == 1L && is.logical(x) && !is.na(x)
+  if (!all(vapply(flags, valid, logical(1)))) {
+    stop("lik, resid and pred must each be TRUE or FALSE.")
+  }
+  requested <- unlist(flags, use.names = FALSE)
   if (!any(requested)) stop("Specify at least one of 'lik', 'resid', or 'pred' for R2")
   calculate_r2(mod, mod.r, requested, phy, match.arg(sigma2_d), ...)
 }

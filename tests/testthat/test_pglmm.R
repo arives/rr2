@@ -1,5 +1,5 @@
 test_that("R2_lik of pglmm models is that of the same glmer model", {
-  skip_if_not(utils::packageVersion("phyr") >= "1.4.0")
+  skip_if_not("method" %in% names(formals(phyr::pglmm)))
   set.seed(1)
   d <- expand.grid(sp = paste0("s", 1:20), site = paste0("site", 1:8), stringsAsFactors = FALSE)
   d$x <- rnorm(nrow(d))
@@ -56,7 +56,7 @@ test_that("pglmm null models retain offsets, prior weights and binomial links", 
 })
 
 test_that("Gamma likelihood R2 is invariant to changes in the response units", {
-  skip_if_not(utils::packageVersion("phyr") >= "1.4.0")
+  skip_if_not("method" %in% names(formals(phyr::pglmm)))
   d <- transform(community_example()$data, y = exp(g / 2))
   fit <- function(d) suppressMessages(phyr::pglmm(y ~ x + (1 | site), d, family = "Gamma", REML = FALSE))
   m <- fit(d)

@@ -171,20 +171,13 @@ null_model.pglmm <- function(mod) {
 #' @exportS3Method
 validate_pair.pglmm <- function(mod, mod.r) {
   if (is.null(mod.r)) return(invisible(NULL))
-  trials <- pglmm_trials(mod)
   if (is_pglmm(mod.r)) {
     fam <- mod.r$family
     link <- pglmm_link(mod.r)
-    y <- pglmm_response(mod.r)
-    w <- if (trials) pglmm_size(mod.r) else mod.r$prior.weights
-    rows <- rownames(mod.r$X)
   } else if (fit_type(mod.r) %in% c("lm", "glm", "negbin")) {
     fam <- family(mod.r)$family
     if (grepl("^Negative Binomial", fam)) fam <- "nbinomial"
     link <- family(mod.r)$link
-    y <- glm_response(mod.r)
-    w <- if (inherits(mod.r, "glm")) mod.r$prior.weights else mod.r$weights
-    rows <- rownames(model.frame(mod.r))
   } else {
     stop("mod.r must be a pglmm, pglmm_compare, lm, glm or glm.nb model.")
   }
@@ -192,22 +185,13 @@ validate_pair.pglmm <- function(mod, mod.r) {
     stop("mod and mod.r must have the same family and link.")
   }
   if (mod$family == "nbinomial" && !same_shape(mod, mod.r)) nb_shape_error()
-  n <- nrow(mod$X)
-  if (length(y) != n) stop("mod and mod.r must use the same observations.")
-  idx <- seq_len(n)
-  if (!is.null(rownames(mod$X)) && !is.null(rows)) {
-    idx <- match(rownames(mod$X), rows)
-    if (anyNA(idx) || anyDuplicated(idx)) stop("mod and mod.r must use the same observations.")
+  idx <- check_comparison(mod, mod.r)
+  sampling <- function(m) {
+    if (is.null(m$samp_var)) numeric(length(idx)) else rep_len(as.numeric(m$samp_var), length(idx))
   }
-  same <- function(x, z, default = 1) {
-    value <- function(a) if (is.null(a)) rep(default, n) else rep_len(as.numeric(a), n)
-    isTRUE(all.equal(value(x), value(z)[idx], tolerance = 1e-12))
+  if (!isTRUE(all.equal(sampling(mod), sampling(mod.r)[idx], tolerance = 1e-12))) {
+    stop("mod and mod.r must have the same sampling variances.")
   }
-  if (!same(pglmm_response(mod), y)) stop("mod and mod.r must have the same response.")
-  if (!same(if (trials) pglmm_size(mod) else mod$prior.weights, w)) {
-    stop("mod and mod.r must have the same weights or numbers of trials.")
-  }
-  if (!same(mod$samp_var, mod.r$samp_var, 0)) stop("mod and mod.r must have the same sampling variances.")
   invisible(NULL)
 }
 

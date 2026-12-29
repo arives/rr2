@@ -92,7 +92,9 @@ This is a parametric bootstrap conditional on the fitted design.
     prior weights. Binomial weights count trials. For two-column binomial
     counts with additional group weights, supply \code{bootstrap} to
     preserve the original grouping. Gaussian simulations use the fitted
-    residual standard deviation. Other GLMs need a family simulator.}
+    residual standard deviation. Gamma GLM draws use a common ML shape
+    estimated with weights multiplying log densities. Other GLMs need
+    a family simulator.}
   \item{\code{MASS::glm.nb}}{Each refit estimates its own shape.}
   \item{\code{lmer}, \code{glmer}}{Use unconditional simulations and
     \code{lme4::refit}. Remove zero-weight rows and empty binomial groups
@@ -141,6 +143,17 @@ b$intervals
 # Check for failed refits and warnings
 sum(!is.na(b$failures))
 unique(na.omit(b$warnings))
+
+# A custom paired simulation for these two models in the same row order
+paired <- function(mod, mod.r) {
+  d <- model.frame(mod)
+  d$mpg <- simulate(mod)[[1]]
+  list(update(mod, data = d), update(mod.r, data = d))
+}
+b <- R2_boot(m, update(m, . ~ wt), nsim = 20, seed = 7, bootstrap = paired)
+# Compare finite draws per measure with the number of attempts
+b$intervals[, c("measure", "used")]
+b$nsim
 }
 \seealso{
 \code{\link{R2}}, \code{\link{R2_compare}}

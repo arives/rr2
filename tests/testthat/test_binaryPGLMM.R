@@ -46,3 +46,23 @@ test_that("binaryPGLMM counts phylogenetic variation once and compares fitted me
   expect_error(R2_lik(m), "binaryPGLMM")
   expect_error(R2_pred(m, glm(z ~ 1, data = d, family = binomial("probit"))), "logit")
 })
+
+test_that("binaryPGLMM rejects offsets and identifies fits missing rr2 fields", {
+  ex <- tree_example()
+  d <- ex$data
+  expect_error(binaryPGLMM(z ~ x + offset(y), d, ex$phy), "offset")
+  m <- binaryPGLMM(z ~ x, d, ex$phy)
+  other <- m
+  other$y <- other$phy <- NULL
+  expect_error(R2_diagnostics(other), "rr2::binaryPGLMM")
+  expect_error(R2(m, other), "rr2::binaryPGLMM")
+})
+
+test_that("failed variance optimization excludes a binaryPGLMM refit", {
+  ex <- tree_example()
+  m <- binaryPGLMM(z ~ x, ex$data, ex$phy, maxit.reml = 1)
+  expect_equal(m$optim_code, 1)
+  expect_match(m$convergeflag, "optimization failed")
+  expect_error(check_refit(m), "did not converge")
+  expect_error(binaryPGLMM(z ~ x, ex$data, ex$phy, maxit.pql = 0), "maxit.pql")
+})

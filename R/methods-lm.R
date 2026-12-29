@@ -67,17 +67,29 @@ is_discrete.glm <- function(m) {
 
 #' @exportS3Method
 loglik.glm <- function(m, label = "mod") {
-  if (family(m)$family != "Gamma") return(as.numeric(logLik(m)))
-  # logLik.glm uses an approximate dispersion for Gamma. Estimate the
-  # common shape by ML, with prior weights multiplying the log densities.
-  y <- as.vector(model.response(model.frame(m)))
-  mu <- m$fitted.values
-  w <- m$prior.weights
+  fam <- family(m)$family
+  if (fam == "gaussian" && any(m$prior.weights == 0)) {
+    # logLik.glm includes log(0) even for rows excluded from the fit.
+    w <- m$prior.weights[m$prior.weights > 0]
+    n <- length(w)
+    return((sum(log(w)) - n * (log(2 * pi * stats::deviance(m) / n) + 1)) / 2)
+  }
+  if (fam != "Gamma") return(as.numeric(logLik(m)))
+  g <- gamma_parameters(m)
+  sum(g$w * stats::dgamma(g$y, shape = g$shape, rate = g$shape / g$mu, log = TRUE))
+}
+
+# Weights multiply log densities. Simulation uses the same common ML shape.
+gamma_parameters <- function(m) {
+  keep <- m$prior.weights > 0
+  y <- as.vector(model.response(model.frame(m)))[keep]
+  mu <- m$fitted.values[keep]
+  w <- m$prior.weights[keep]
   d <- sum(w * (y / mu - 1 - log(y / mu))) / sum(w)
   if (d <= 0) stop("Gamma shape is undefined for a perfect fit.")
   shape <- stats::uniroot(function(a) log(a) - digamma(a) - d,
                           c(0.01 / d, 2 / d), tol = 1e-10)$root
-  sum(w * stats::dgamma(y, shape = shape, rate = shape / mu, log = TRUE))
+  list(y = y, mu = mu, w = w, shape = shape)
 }
 
 # ML estimate of the residual variance.
@@ -129,6 +141,10 @@ response_generator.lm <- function(m, phy = NULL) {
     s <- sigma(m)
     if (!is.null(w)) s <- s / sqrt(w[keep])
     return(function() rnorm(length(mu), mu, s))
+  }
+  if (fam == "Gamma") {
+    shape <- gamma_parameters(m)$shape
+    return(function() stats::rgamma(length(mu), shape = shape, rate = shape / mu))
   }
   if (fam == "binomial") {
     size <- w[keep]

@@ -4,7 +4,7 @@
 #' \code{ape::binaryPGLMM} modified to return the components needed by
 #' \code{\link{R2_resid}} and \code{\link{R2_pred}}.
 #'
-#' @param formula Regression formula with a response of 0 and 1.
+#' @param formula Regression formula with a response of 0 and 1. Offsets are unsupported.
 #' @param data Data frame with one row per tip. Use tip labels as row
 #'   names. With default sequential row names, tree order is assumed
 #'   when these names do not match the labels.
@@ -25,6 +25,8 @@
 #'     \code{s2 = 0}, using the likelihood of the working model.}
 #'   \item{mu, b}{Fitted probabilities and random effects in tree order.}
 #'   \item{VCV}{Phylogenetic covariance matrix, scaled to a determinant of one.}
+#'   \item{optim_code, optim_message}{Status code and message from the final
+#'     variance optimization. A zero code indicates success.}
 #'   \item{convergeflag}{\code{"converged"} or a message.}
 #' @details The model is fitted by penalized quasi-likelihood, with REML
 #'   for the variance. It has no likelihood that \code{\link{R2_lik}} could
@@ -52,10 +54,8 @@
 binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NULL,
     tol.pql = 10^-6, maxit.pql = 200, maxit.reml = 100) {
 
-    # Helper function for \code{binaryPGLMM}
-
-    # par = s2, tinvW = invW, tH = H, tVphy = Vphy, tX = X save(s2, invW, H, Vphy, X,
-    # file = 'pglmm.reml.RData')
+    if (length(maxit.pql) != 1 || !is.finite(maxit.pql) || maxit.pql < 1)
+        stop("maxit.pql must be at least one.")
 
     pglmm.reml <- function(par, tinvW, tH, tVphy, tX) {
         n <- dim(tX)[1]
@@ -88,6 +88,8 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
     phy <- reorder(phy, "postorder")
     n <- length(phy$tip.label)
     mf <- model.frame(formula = formula, data = data)
+    if (!is.null(stats::model.offset(mf)))
+        stop("binaryPGLMM does not support offsets.")
     if (nrow(mf) != length(phy$tip.label))
         stop("Number of rows of the design matrix does not match with length of the tree.")
     if (anyDuplicated(phy$tip.label)) stop("The tree must have unique tip labels.")
@@ -138,7 +140,7 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
     rcondflag <- 0
     while (((crossprod(est.s2 - oldest.s2) > tol.pql^2) |
             (crossprod(est.B - oldest.B)/length(B) > tol.pql^2)) &
-           (iteration <= maxit.pql)) {
+           (iteration < maxit.pql)) {
         iteration <- iteration + 1
         oldest.s2 <- est.s2
         oldest.B <- est.B
@@ -146,7 +148,7 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
         oldest.B.m <- matrix(10^6, nrow = length(est.B))
         iteration.m <- 0
         while ((crossprod(est.B.m - oldest.B.m)/length(B) > tol.pql^2) &
-               (iteration.m <= maxit.pql)) {
+               (iteration.m < maxit.pql)) {
             iteration.m <- iteration.m + 1
             oldest.B.m <- est.B.m
             invW <- diag(as.vector((mu * (1 - mu))^-1))
@@ -180,7 +182,13 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
         est.B <- B
     }
     convergeflag <- "converged"
-    if (iteration >= maxit.pql | rcondflag >= 3) {
+    if (opt$convergence != 0) {
+        convergeflag <- paste(c("Variance optimization failed with code", opt$convergence,
+                                opt$message), collapse = " ")
+    } else if (rcondflag >= 3 ||
+               crossprod(est.s2 - oldest.s2) > tol.pql^2 ||
+               crossprod(est.B - oldest.B) / p > tol.pql^2 ||
+               crossprod(est.B.m - oldest.B.m) / p > tol.pql^2) {
         convergeflag <- "Did not converge; try increasing maxit.pql or starting with B.init values of .001"
     }
     converge.test.s2 <- (crossprod(est.s2 - oldest.s2))^0.5
@@ -211,6 +219,7 @@ binaryPGLMM <- function(formula, data = list(), phy, s2.init = 0.1, B.init = NUL
     results <- list(formula = formula, B = B, B.se = B.se, B.cov = B.cov, B.zscore = B.zscore,
         B.pvalue = B.pvalue, s2 = s2, P.H0.s2 = P.H0.s2, mu = mu, b = b, B.init = B.init,
         X = X, y = y, phy = phy, data = data, H = H, VCV = Vphy, V = V, convergeflag = convergeflag,
+        optim_code = opt$convergence, optim_message = opt$message,
         iteration = iteration, converge.test.s2 = converge.test.s2, converge.test.B = converge.test.B,
         rcondflag = rcondflag)
     class(results) <- "binaryPGLMM"

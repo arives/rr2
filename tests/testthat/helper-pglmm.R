@@ -28,3 +28,9 @@ family_example <- function(zero_inflated = FALSE) {
   if (zero_inflated) d[zeros, c("counts", "nb", "k")] <- 0
   d
 }
+
+# Different phyr builds can have the same version number.
+has_phyr_simulation <- function() {
+  method <- utils::getS3method("simulate", "communityPGLMM", optional = TRUE, envir = asNamespace("phyr"))
+  !is.null(method) && "re.form" %in% names(formals(method))
+}

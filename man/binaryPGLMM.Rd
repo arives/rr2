@@ -16,7 +16,7 @@ binaryPGLMM(
 )
 }
 \arguments{
-\item{formula}{Regression formula with a response of 0 and 1.}
+\item{formula}{Regression formula with a response of 0 and 1. Offsets are unsupported.}
 
 \item{data}{Data frame with one row per tip. Use tip labels as row
 names. With default sequential row names, tree order is assumed
@@ -46,6 +46,8 @@ A list of class \code{binaryPGLMM}. The main components are
     \code{s2 = 0}, using the likelihood of the working model.}
   \item{mu, b}{Fitted probabilities and random effects in tree order.}
   \item{VCV}{Phylogenetic covariance matrix, scaled to a determinant of one.}
+  \item{optim_code, optim_message}{Status code and message from the final
+    variance optimization. A zero code indicates success.}
   \item{convergeflag}{\code{"converged"} or a message.}
 }
 \description{

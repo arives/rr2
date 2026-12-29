@@ -29,6 +29,7 @@ All files below are in `tests/testthat`. Each test file starts with `test_`.
 | `gls`, `phylogeny`, `binaryPGLMM` | Correlation blocks, tree transformations, prediction, tip order and convergence |
 | `pglmm`, `pglmm_compare`, `pglmm_families` | Community, comparative and family-specific phyr fits |
 | `pglmm_compat` | Older object layouts and optional backends, using small stored-field examples |
+| `reml` | Restricted fits, automatic ML refits and preservation of fitting methods during bootstrap |
 | `generics` | Every class in `fit_types` has the methods it needs |
 | `compare`, `diagnostics` | Named comparison tables and reported availability of each measure |
 | `bootstrap` | Paired draws, intervals, random seeds, warning and failure accounting |
