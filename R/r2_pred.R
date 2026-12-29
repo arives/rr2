@@ -44,6 +44,9 @@
 #'     \code{gaussian.pred = "nearest_node"}, as for \code{lmer}.}
 #'   \item{Non-Gaussian phyr models}{Fitted means.}
 #' }
+#' For ordered beta phyr models, use the overall mean including the
+#' probabilities of zero and one. The beta component mean alone describes
+#' only values strictly between zero and one.
 #' For zero-inflated phyr and \code{glmmTMB} models the predicted mean
 #' includes the probability of an extra zero.
 #'

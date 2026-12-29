@@ -16,8 +16,10 @@
 #' For discrete responses, including binomial and Poisson GLMs, divide
 #' by \eqn{1-\exp(2\ell_r/n)} following Nagelkerke (1991) and Ives (2019).
 #' For a partial R2 the denominator uses the supplied reduced model.
-#' Continuous densities can exceed one, so Gaussian, Gamma and beta models
-#' use the unscaled expression. Except for models where it equals the OLS
+#' Gaussian, Gamma, beta and ordered beta models use the unscaled expression
+#' because continuous densities can exceed one. For \code{family = "ordbeta"}
+#' this applies even when the data include zeros and ones. Supply a reduced
+#' ordered beta fit for likelihood R2. Except for models where it equals the OLS
 #' R2, such as \code{lm}, do not read the value as a proportion of variance.
 #'
 #' For \code{lm}, \code{glm} and \code{glmer}, \eqn{n} counts rows of

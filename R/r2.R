@@ -66,7 +66,7 @@
 #' the automatic reduced model retains the offset, weights and link and
 #' has an intercept and no random effects.
 #'
-#' For beta, beta-binomial, zero-inflated and known sampling variance models,
+#' For beta, ordered beta, beta-binomial, zero-inflated and known sampling variance models,
 #' supply a reduced model for likelihood comparisons or when the offset varies.
 #' Otherwise a constant baseline suffices for prediction R2 and, when available,
 #' residual R2. Zero inflation must be constant in both fits for residual R2.
@@ -108,7 +108,7 @@
 #' @param sigma2_d Distribution-specific variance used by \code{\link{R2_resid}}.
 #'   The default \code{"s2w"} uses working residuals. For binomial logit models
 #'   alternatives are \code{"NS"} and \code{"rNS"}, and for binomial probit
-#'   models \code{"NS"}. Beta, beta-binomial and constant zero-inflation phyr
+#'   models \code{"NS"}. Beta, ordered beta, beta-binomial and constant zero-inflation phyr
 #'   models also support \code{"delta"}.
 #' @param lik Whether to calculate R2_lik; default is TRUE.
 #' @param resid Whether to calculate R2_resid; default is TRUE.

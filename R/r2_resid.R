@@ -86,7 +86,7 @@
 #' link-specific alternatives above.
 #'
 #' @section Extensions for phyr models:
-#' Beta, beta-binomial and constant
+#' Beta, ordered beta, beta-binomial and constant
 #' zero-inflation fits extend the working-residual approach of Ives (2019).
 #' For each observation let \eqn{m} be the response mean and \eqn{D} its
 #' derivative with respect to the conditional linear predictor. Use
@@ -101,6 +101,15 @@
 #' The conditional variance for beta data is \eqn{D/(1+\phi)}, where
 #' \eqn{\phi} is the fitted precision. For beta-binomial proportions,
 #' multiply this variance by \eqn{(n+\phi)/n} for \eqn{n} trials.
+#'
+#' For ordered beta models (\code{family = "ordbeta"}), let \eqn{u} be
+#' the mean of the interior beta distribution, \eqn{p} the probability of
+#' an interior response and \eqn{q} the probability of one. The fitted
+#' cutpoints determine both probabilities. Use \eqn{m = q + p u} and its
+#' derivative with respect to the linear predictor, including changes in
+#' both probabilities. For \code{"delta"} the variance is
+#' \eqn{q + p [u^2 + u(1-u)/(1+\phi)] - m^2}. With neither endpoint
+#' observed, the two methods reduce to the beta formulas.
 #'
 #' For zero-inflated Poisson, negative binomial or binomial models, let
 #' \eqn{q} be one minus the constant probability of an extra zero, and

@@ -109,7 +109,7 @@ the available estimates.
 | `glmmTMB`, zero-inflated continuous response | ML | No | Yes |
 | `phyr`, Gaussian | ML | Yes | Yes |
 | `phyr`, binomial, Poisson, negative binomial or Gamma | Laplace | Yes | Yes |
-| `phyr`, beta or beta-binomial | Laplace + `mod.r` | Yes | Yes |
+| `phyr`, beta, ordered beta or beta-binomial | Laplace + `mod.r` | Yes | Yes |
 | `phyr`, zero-inflated binomial, Poisson or negative binomial | Laplace + `mod.r` | Constant ZI | Yes |
 | `phyr`, known sampling variances (`samp_var`) | ML + `mod.r` | No | Yes |
 
@@ -295,7 +295,7 @@ the partial residual R² for temperature is close to zero.
 - Gaussian, binomial, Poisson, negative binomial and Gamma models support
   residual R². The default reduced model retains the offset, weights,
   binomial trial counts and link. Use the same observations in both fits.
-- For beta, beta-binomial, zero-inflated and known sampling variance models,
+- For beta, ordered beta, beta-binomial, zero-inflated and known sampling variance models,
   supply a reduced model for likelihood R² or when the offset varies.
 - For fits with `samp_var`, use `phyr::pglmm_heterogeneity(mod)` to
   summarize heterogeneity. Residual R² is unavailable for these models.
@@ -307,7 +307,7 @@ the partial residual R² for temperature is close to zero.
   fitted response means. Assess generalization to new sites or species with
   independent validation.
 
-### Beta, beta-binomial and zero-inflated responses
+### Beta, ordered beta, beta-binomial and zero-inflated responses
 
 The following extensions use the same partial R² comparison as the other
 families. The default `sigma2_d = "s2w"` estimates residual variation from
@@ -321,6 +321,23 @@ cover <- phyr::pglmm(cover ~ temp + (1 | sp) + (1 | site), dat,
                      family = "beta", REML = FALSE)
 R2_resid(cover)
 R2_resid(cover, sigma2_d = "delta")
+```
+
+For continuous proportions that can be exactly zero or one, use a phyr
+build supporting `family = "ordbeta"`. Prediction and residual R² include
+the endpoint probabilities. Likelihood R² uses the unscaled likelihood
+ratio and requires a reduced ordered beta fit. The same rules apply to
+`pglmm_compare()`.
+
+```{r ordered-beta, eval=FALSE}
+dat$cover <- round(plogis(dat$y), 1)
+full <- phyr::pglmm(cover ~ temp + (1 | sp) + (1 | site), dat,
+                    family = "ordbeta", REML = FALSE)
+reduced <- phyr::pglmm(cover ~ 1 + (1 | sp) + (1 | site), dat,
+                       family = "ordbeta", REML = FALSE)
+R2(full, reduced)
+R2_resid(full, reduced, sigma2_d = "delta")
+R2_boot(full, reduced, nsim = 999, seed = 7)$intervals
 ```
 
 For constant zero inflation, both methods include structural zeros in the

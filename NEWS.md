@@ -59,6 +59,8 @@ This list describes the changes since version 1.1.1 on CRAN.
 
 ## New features
 
+* Ordered beta fits from `phyr::pglmm()` and `phyr::pglmm_compare()` support prediction and residual R2, including `sigma2_d = "delta"`, and paired bootstrap refits. Likelihood R2 uses the unscaled likelihood ratio with a supplied reduced ML fit.
+
 * `R2_compare()` compares one full model with a named list of reduced models.
 * `R2_boot()` computes parametric bootstrap intervals for total and partial R2 by refitting both models to each simulated response. It accepts custom refits and records failures and warnings.
 * `R2_diagnostics()` reports the observations, fitting methods, baseline and available measures of a comparison.

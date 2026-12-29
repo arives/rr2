@@ -120,6 +120,8 @@ This is a parametric bootstrap conditional on the fitted design.
   \item{phyr}{Formula-based frequentist fits require stored calls and
     \code{simulate(mod, re.form = NA)} support. For binomial models,
     counts and proportions with trial weights can be used together.
+    Ordered beta refits use the simulated responses including zeros
+    and ones. Each fit estimates the cutpoints present in that draw.
     Supply \code{bootstrap} for other non-Gaussian prior weights, custom
     random-effect lists or Bayesian fits. A parametric bootstrap
     confidence interval and a Bayesian posterior interval have different

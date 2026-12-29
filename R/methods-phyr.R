@@ -12,7 +12,7 @@ pglmm_has_null <- function(mod) {
 pglmm_link <- function(mod) {
   link <- attr(mod$family, "link")
   if (!is.null(link)) return(link)
-  switch(mod$family, binomial = , beta = , betabinomial = ,
+  switch(mod$family, binomial = , beta = , ordbeta = , betabinomial = ,
          zeroinflated.binomial = , zeroinflatedbinomial1 = "logit",
          gaussian = "identity", "log")
 }
@@ -66,7 +66,7 @@ pglmm_zi_family <- function(mod) {
 }
 
 pglmm_extended_resid <- function(mod) {
-  is_pglmm(mod) && (mod$family %in% c("beta", "betabinomial") || !is.null(pglmm_zi_family(mod)))
+  is_pglmm(mod) && (mod$family %in% c("beta", "ordbeta", "betabinomial") || !is.null(pglmm_zi_family(mod)))
 }
 
 #' @exportS3Method
@@ -198,7 +198,7 @@ validate_pair.pglmm <- function(mod, mod.r) {
 # Measures ----
 
 #' @exportS3Method
-is_discrete.pglmm <- function(m) !m$family %in% c("gaussian", "Gamma", "gamma", "beta")
+is_discrete.pglmm <- function(m) !m$family %in% c("gaussian", "Gamma", "gamma", "beta", "ordbeta")
 #' @exportS3Method
 loglik.pglmm <- function(m, label = "mod") as.numeric(m$logLik)
 
@@ -243,12 +243,52 @@ pglmm_resid_var <- function(mod) {
   as.numeric(s2)
 }
 
+# Ordered beta mixes point masses at zero and one with a beta response.
+# Infinite cutpoints remove the corresponding endpoint. Work in fitted
+# order and use the stored predictor when available to avoid rounding mu.
+ordbeta_moments <- function(mod) {
+  lo <- mod[["cutzero"]]
+  hi <- mod[["cutone"]]
+  if (length(lo) != 1 || length(hi) != 1 || !isTRUE(lo < hi)) {
+    stop("Ordered beta requires cutzero < cutone.")
+  }
+  eta <- mod[["eta"]]
+  if (is.null(eta)) eta <- stats::qlogis(pglmm_mu(mod))
+  eta <- as.numeric(eta)
+  mu <- stats::plogis(eta)
+  complement <- stats::plogis(-eta)
+  above <- stats::plogis(eta - lo)
+  below <- stats::plogis(hi - eta)
+  zero <- stats::plogis(lo - eta)
+  one <- stats::plogis(eta - hi)
+  # Stable form of P(Y > 0) - P(Y = 1) for nearly equal cutpoints.
+  inside <- above * below * -expm1(lo - hi)
+  mean <- one + inside * mu
+  derivative <- one * below * complement + above * zero * mu + inside * mu * complement
+  # Total variance, split into within-component and between-component terms.
+  between <- zero * mean^2 + one * (zero + inside * complement)^2 + inside * (mu - mean)^2
+  list(mean = mean, derivative = derivative, between = between, within = inside * mu * complement)
+}
+
+ordbeta_sig2e <- function(mod, y, sigma2_d) {
+  p <- ordbeta_moments(mod)
+  if (any(!is.finite(p$derivative) | p$derivative <= 0)) {
+    stop("The fitted mean is on the boundary. Cannot compute R2_resid.")
+  }
+  if (sigma2_d == "s2w") return(var((y - p$mean) / p$derivative))
+  phi <- mod$phi
+  if (length(phi) != 1 || is.na(phi) || phi <= 0) stop("A positive precision phi is required.")
+  variance <- p$between + p$within / (1 + phi)
+  exp(mean(log(variance) - 2 * log(p$derivative)))
+}
+
 # Variance of the working residuals or the geometric mean of the
 # observation-specific delta approximations on the same predictor scale.
 pglmm_sig2e <- function(mod, y, mu, sigma2_d) {
   if (!sigma2_d %in% c("s2w", "delta")) {
     stop("Use sigma2_d = 's2w' or 'delta' for this family.")
   }
+  if (mod$family == "ordbeta") return(ordbeta_sig2e(mod, y, sigma2_d))
   # mu is the conditional mean (a probability for grouped binomial
   # data). With constant zero inflation the overall mean and its
   # derivative with respect to the linear predictor both scale by q.
@@ -388,6 +428,8 @@ pred_r2.pglmm <- function(mod, mod.r, phy = NULL, gaussian.pred = "tip_rm") {
         return(var(as.numeric(m$s2resid) * qh))
       }
       mu <- pglmm_predicted_values(m, gaussian.pred = method)[[1]]
+    } else if (m$family == "ordbeta") {
+      mu <- ordbeta_moments(m)$mean
     } else if (grepl("^zeroinflated", m$family)) {
       mu <- pglmm_predicted_values(m, type = "response")[[1]]
     } else {
